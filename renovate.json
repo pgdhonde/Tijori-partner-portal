@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "vulnerabilityAlerts": { "labels": ["security"] },
+  "packageRules": [
+    { "matchManagers": ["github-actions"], "groupName": "github actions" },
+    { "matchPaths": ["frontend/js/**"], "reviewers": ["team:tijori/security"], "labels": ["crypto-bundle"] }
+  ]
+}

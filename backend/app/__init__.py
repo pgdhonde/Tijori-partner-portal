@@ -1,0 +1,1 @@
+"""Tijori Partner Portal backend."""

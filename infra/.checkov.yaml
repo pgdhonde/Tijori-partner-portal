@@ -1,0 +1,6 @@
+# checkov config for CI (T-002/T-017). Skips are inline next to each resource, each with its reason,
+# so they are reviewed together with the code they excuse. No global skips.
+framework:
+  - terraform
+  - dockerfile
+compact: true

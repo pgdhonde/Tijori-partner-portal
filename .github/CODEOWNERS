@@ -1,0 +1,17 @@
+# Default reviewers
+*                                   @tijori/partner-portal
+
+# Security-critical paths need a security reviewer (design §21, tasks §0.3)
+/backend/app/authz/                 @tijori/security
+/backend/app/audit/                 @tijori/security
+/backend/app/core/redaction.py      @tijori/security
+/backend/app/modules/identity/      @tijori/security
+/backend/app/modules/keys/          @tijori/security
+/backend/app/modules/grants/        @tijori/security
+/backend/app/modules/shares/        @tijori/security
+/backend/migrations/                @tijori/security @tijori/partner-portal
+/frontend/lib/core/crypto/          @tijori/security
+/frontend/js/                       @tijori/security
+/frontend/nginx.conf                @tijori/security
+/infra/                             @tijori/platform @tijori/security
+/specs/                             @tijori/partner-portal @tijori/security

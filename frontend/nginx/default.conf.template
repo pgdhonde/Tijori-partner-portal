@@ -1,0 +1,39 @@
+# T-019: serves the Flutter Web build with the SPA security headers (design §19.1, REQ-SEC-003).
+# ${TJ_CONNECT_SRC} is the extra connect-src origin for presigned S3 ciphertext GETs.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    # CSP notes:
+    # - 'wasm-unsafe-eval' is required by the Flutter wasm/CanvasKit renderer.
+    # - style-src 'unsafe-inline' is required because the Flutter engine injects styles.
+    # - Trusted Types: flutter.js creates the 'flutter-js' policy.
+    # Any relaxation needs a security-reviewed ADR.
+    set $csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ${TJ_CONNECT_SRC}; worker-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; require-trusted-types-for 'script'; trusted-types flutter-js";
+
+    add_header Content-Security-Policy $csp always;
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Embedder-Policy "require-corp" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    # Flutter build output is not content-hashed, so every file revalidates (ETag) on load.
+    add_header Cache-Control "no-cache" always;
+
+    types {
+        application/wasm wasm;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # The API is served by partner_api behind the same origin; never by this container.
+    location /api/ {
+        return 404;
+    }
+}

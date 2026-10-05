@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.file.uploaded v1",
+  "description": "A non-ZK upload reached quarantine with the declared size. Consumer: file scanner (T-016).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["file_id", "purpose"],
+  "properties": {
+    "file_id": {"type": "string", "format": "uuid"},
+    "purpose": {"enum": ["ONBOARDING_EVIDENCE", "SUPPORT_ATTACHMENT"]}
+  }
+}

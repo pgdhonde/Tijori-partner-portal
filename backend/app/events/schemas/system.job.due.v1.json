@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "system.job.due v1",
+  "description": "The scheduler's tick for a periodic job (T-014). slot is the start of the interval it covers, so duplicates from a leadership hand-over share one ID-able slot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["job", "slot"],
+  "properties": {
+    "job": {"type": "string", "pattern": "^[a-z][a-z0-9_.]{2,63}$"},
+    "slot": {"type": "string", "format": "date-time"}
+  }
+}

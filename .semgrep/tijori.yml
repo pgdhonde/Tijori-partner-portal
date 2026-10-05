@@ -1,0 +1,30 @@
+rules:
+  - id: tijori-no-sql-string-interpolation
+    message: >-
+      Raw SQL must be parameterised (REQ-SEC-006). Use SQLAlchemy constructs or
+      text() with bound parameters, never f-strings, % or .format().
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: text(f"...")
+      - pattern: text("..." % $X)
+      - pattern: text("...".format(...))
+      - pattern: $CONN.execute(f"...", ...)
+      - pattern: $CONN.exec_driver_sql(f"...", ...)
+  - id: tijori-no-request-body-logging
+    message: Never log request bodies (PRIN-10, REQ-OBS-002).
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: $LOG.$METHOD(..., body=$B, ...)
+      - pattern: $LOG.$METHOD(..., request_body=$B, ...)
+      - pattern: $LOG.$METHOD(..., await $REQ.body(), ...)
+      - pattern: $LOG.$METHOD(..., await $REQ.json(), ...)
+  - id: tijori-no-print
+    message: Use the structured logger, not print().
+    severity: ERROR
+    languages: [python]
+    paths:
+      include: ["backend/app/"]
+    pattern: print(...)

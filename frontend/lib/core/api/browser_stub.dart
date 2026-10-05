@@ -1,0 +1,6 @@
+import 'package:http/http.dart' as http;
+
+/// Non-web fallback (unit and widget tests on the Dart VM).
+http.Client createHttpClient() => http.Client();
+
+String? readCookie(String name) => null;

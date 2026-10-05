@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tijori_partner/app/app.dart';
+import 'package:tijori_partner/core/api/api_client.dart';
+
+import 'fake_api.dart';
+
+/// Pumps the real app against [FakePartnerApi] at a desktop viewport.
+Future<FakePartnerApi> pumpApp(
+  WidgetTester tester, {
+  bool hasMfa = true,
+}) async {
+  // Tall enough that the whole grouped sidebar is laid out (it scrolls in
+  // real use; the lazy list would not build off-screen items in a test).
+  tester.view.physicalSize = const Size(1440, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final api = FakePartnerApi(hasMfa: hasMfa);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWithValue(
+          ApiClient(
+            httpClient: api.client,
+            baseUrl: 'https://partner.test',
+            cookieReader: api.readCookie,
+          ),
+        ),
+      ],
+      child: const TijoriPartnerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return api;
+}
+
+Future<void> signIn(WidgetTester tester, {String password = 'x'}) async {
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Work email'),
+    FakePartnerApi.email,
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Password'),
+    password == 'x' ? FakePartnerApi.password : password,
+  );
+  await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> signedIn(WidgetTester tester) async {
+  await pumpApp(tester);
+  await signIn(tester);
+  await tester.enterText(find.byType(TextField), FakePartnerApi.totp);
+  await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
+  await tester.pumpAndSettle();
+}

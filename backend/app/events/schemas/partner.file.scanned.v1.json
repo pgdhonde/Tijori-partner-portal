@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.file.scanned v1",
+  "description": "Scan verdict for a non-ZK upload. Consumers: onboarding (attach evidence, T-053), security alerts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["file_id", "status"],
+  "properties": {
+    "file_id": {"type": "string", "format": "uuid"},
+    "status": {"enum": ["CLEAN", "INFECTED", "REJECTED"]}
+  }
+}

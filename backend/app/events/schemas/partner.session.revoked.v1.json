@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.session.revoked v1",
+  "description": "A partner session ended before expiry (logout, user revoke, refresh-token reuse, password reset, disabled user). Consumers: SSE fan-out (T-107), security notifications (T-106).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session_id", "user_id", "reason"],
+  "properties": {
+    "session_id": {"type": "string", "format": "uuid"},
+    "user_id": {"type": "string", "format": "uuid"},
+    "reason": {"enum": ["LOGOUT", "USER_REVOKED", "REFRESH_REUSE", "PASSWORD_RESET", "USER_NOT_ACTIVE", "OFFBOARDED"]}
+  }
+}

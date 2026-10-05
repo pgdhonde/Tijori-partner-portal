@@ -1,0 +1,57 @@
+name: security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * *"
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  sast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install semgrep bandit[toml]
+      - name: Semgrep (registry + Tijori rules)
+        run: semgrep scan --error --config p/python --config p/owasp-top-ten --config .semgrep/ backend/
+      - name: Bandit
+        run: bandit -c backend/pyproject.toml -r backend/app
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip-audit
+        run: pip install pip-audit && pip-audit --strict --require-hashes -r backend/requirements.lock
+      - name: OSV scanner (pub, npm)
+        uses: google/osv-scanner-action/osv-scanner-action@v1.9.2
+        with:
+          scan-args: |-
+            --recursive
+            ./frontend
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t partner-api:ci backend
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: partner-api:ci
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true

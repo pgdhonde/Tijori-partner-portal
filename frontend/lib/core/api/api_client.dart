@@ -1,0 +1,148 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:tijori_partner/core/api/api_error.dart';
+import 'package:tijori_partner/core/api/browser_stub.dart'
+    if (dart.library.js_interop) 'package:tijori_partner/core/api/browser_web.dart'
+    as platform;
+import 'package:tijori_partner/core/env.dart';
+
+typedef CookieReader = String? Function(String name);
+
+/// HTTP client for the partner API.
+///
+/// Security rules (design §19.2):
+/// * the access token lives only in memory, never in browser storage;
+/// * refresh uses the HttpOnly cookie plus the CSRF double-submit header;
+/// * one refresh at a time (single flight); a failed refresh ends the
+///   session.
+class ApiClient {
+  ApiClient({
+    http.Client? httpClient,
+    String? baseUrl,
+    CookieReader? cookieReader,
+  }) : _http = httpClient ?? platform.createHttpClient(),
+       _base = baseUrl ?? Env.apiBaseUrl,
+       _readCookie = cookieReader ?? platform.readCookie;
+
+  static const csrfCookie = 'tj_csrf';
+  static const _prefix = '/api/v1/partner';
+
+  final http.Client _http;
+  final String _base;
+  final CookieReader _readCookie;
+
+  String? _accessToken;
+  Future<bool>? _refreshing;
+
+  /// Called when the session can no longer be refreshed.
+  void Function()? onSessionEnded;
+
+  bool get hasAccessToken => _accessToken != null;
+
+  // ignore: use_setters_to_change_properties - explicit name reads better.
+  void setAccessToken(String? token) => _accessToken = token;
+
+  Uri _uri(String path) => Uri.parse('$_base$_prefix$path');
+
+  Map<String, String> _headers({bool auth = true}) => {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (auth && _accessToken != null) 'Authorization': 'Bearer $_accessToken',
+  };
+
+  Future<Map<String, dynamic>> get(String path) =>
+      _send('GET', path).then(_json);
+
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Object? body,
+    bool auth = true,
+  }) => _send('POST', path, body: body, auth: auth).then(_json);
+
+  Future<void> delete(String path) => _send('DELETE', path);
+
+  /// Refreshes the access token using the HttpOnly cookie. Returns false if
+  /// the session is over.
+  Future<bool> refresh() => _refreshing ??= _doRefresh().whenComplete(
+    () => _refreshing = null,
+  );
+
+  Future<bool> _doRefresh() async {
+    final csrf = _readCookie(csrfCookie);
+    if (csrf == null) return false;
+    try {
+      final response = await _http.post(
+        _uri('/auth/refresh'),
+        headers: {..._headers(auth: false), 'X-CSRF-Token': csrf},
+      );
+      if (response.statusCode != 200) {
+        _accessToken = null;
+        return false;
+      }
+      final body = _json(response);
+      _accessToken = body['access_token'] as String?;
+      return _accessToken != null;
+    } on http.ClientException {
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    final csrf = _readCookie(csrfCookie);
+    try {
+      await _http.post(
+        _uri('/auth/logout'),
+        headers: {..._headers(auth: false), 'X-CSRF-Token': ?csrf},
+      );
+    } on http.ClientException {
+      // Logging out locally still clears the in-memory token below.
+    } finally {
+      _accessToken = null;
+    }
+  }
+
+  Future<http.Response> _send(
+    String method,
+    String path, {
+    Object? body,
+    bool auth = true,
+    bool retried = false,
+  }) async {
+    final http.Response response;
+    try {
+      final request = http.Request(method, _uri(path))
+        ..headers.addAll(_headers(auth: auth));
+      if (body != null) request.body = jsonEncode(body);
+      response = await http.Response.fromStream(await _http.send(request));
+    } on http.ClientException {
+      throw ApiError.offline;
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response;
+    }
+    final error = ApiError.fromResponse(
+      response.statusCode,
+      response.body,
+      retryAfter: response.headers['retry-after'],
+    );
+    // An expired access token is refreshed once, transparently.
+    if (auth && !retried && error.status == 401 && error.isSessionEnded) {
+      if (await refresh()) {
+        return _send(method, path, body: body, auth: auth, retried: true);
+      }
+      onSessionEnded?.call();
+    }
+    throw error;
+  }
+
+  static Map<String, dynamic> _json(http.Response response) {
+    if (response.body.isEmpty) return const {};
+    final decoded = jsonDecode(response.body);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  }
+}
+
+final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());

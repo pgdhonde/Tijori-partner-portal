@@ -1,0 +1,17 @@
+env                        = "prod"
+vpc_cidr                   = "10.50.0.0/16"
+single_nat_gateway         = false
+db_instance_class          = "db.r7g.xlarge" # design §22.1 sizing
+db_multi_az                = true
+redis_node_type            = "cache.r7g.large"
+mq_instance_type           = "mq.m5.large"
+image_tag                  = "REPLACE_WITH_RELEASE_SHA"
+ecr_registry               = "REPLACE_WITH_ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com"
+partner_hostname           = "partner.tijori.ai"
+admin_hostname             = "admin.tijori.ai"
+origin_certificate_arn     = "REPLACE_WITH_ACM_ARN"
+cloudflare_zone_id         = "REPLACE"
+cloudflare_account_id      = "REPLACE"
+admin_allowed_email_domain = "tijori.ai"
+api_desired                = 3
+api_max                    = 12

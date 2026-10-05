@@ -1,0 +1,6 @@
+"partner_migrator" "dev-only-migrator"
+"partner_app" "dev-only-partner-app"
+"customer_partner_app" "dev-only-customer-app"
+"admin_partner_app" "dev-only-admin-app"
+"partner_worker" "dev-only-worker"
+"postgres" "dev-only-postgres"

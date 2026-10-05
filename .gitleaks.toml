@@ -1,0 +1,11 @@
+title = "Tijori Partner Portal gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documentation placeholders and local-only dev values"
+paths = [
+  '''specs/.*\.md''',
+  '''\.env\.example$''',
+]

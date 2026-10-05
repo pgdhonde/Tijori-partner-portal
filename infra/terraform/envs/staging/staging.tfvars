@@ -1,0 +1,17 @@
+env                        = "staging"
+vpc_cidr                   = "10.40.0.0/16"
+single_nat_gateway         = true
+db_instance_class          = "db.r7g.large"
+db_multi_az                = true
+redis_node_type            = "cache.t4g.medium"
+mq_instance_type           = "mq.m5.large"
+image_tag                  = "REPLACE_WITH_GIT_SHA"
+ecr_registry               = "REPLACE_WITH_ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com"
+partner_hostname           = "partner.staging.tijori.ai"
+admin_hostname             = "admin.staging.tijori.ai"
+origin_certificate_arn     = "REPLACE_WITH_ACM_ARN"
+cloudflare_zone_id         = "REPLACE"
+cloudflare_account_id      = "REPLACE"
+admin_allowed_email_domain = "tijori.ai"
+api_desired                = 2
+api_max                    = 4
