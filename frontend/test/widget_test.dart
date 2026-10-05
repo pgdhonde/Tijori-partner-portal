@@ -11,7 +11,9 @@ void main() {
     for (final item in phaseOneNavigation) {
       expect(find.widgetWithText(ListTile, item.label), findsOneWidget);
     }
-    await tester.tap(find.widgetWithText(ListTile, 'Families'));
+    await tester.tap(
+      find.widgetWithText(ListTile, 'Referrals'),
+    ); // not built yet (M5)
     await tester.pumpAndSettle();
     expect(find.text(PlaceholderPage.notBuiltMessage), findsOneWidget);
   });

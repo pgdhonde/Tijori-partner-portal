@@ -34,6 +34,7 @@ SEEDED_TABLES = frozenset(
         "partner_role_capabilities",
         "partner_tiers",
         "partner_agreement_templates",
+        "partner_onboarding_templates",
     }
 )
 

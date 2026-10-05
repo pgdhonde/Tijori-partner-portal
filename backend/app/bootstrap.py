@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 
 from app.audit.writer import AuditWriter
 from app.authz.admin_context import AdminAuthenticator
+from app.authz.customer_context import CustomerAuthenticator
 from app.authz.guards import assert_routes_guarded
 from app.authz.pdp import PolicyDecisionPoint
 from app.core.app_factory import create_app
@@ -26,9 +27,13 @@ from app.core.consumer import Consumer
 from app.core.db import Database
 from app.core.idempotency import IdempotencyGuard
 from app.core.kms import AwsKmsEnvelopeCipher, BlindIndex, FieldCipher, LocalAesGcmCipher
+from app.core.pagination import CursorCodec
 from app.core.rate_limit import RateLimiter
 from app.core.storage import MemoryObjectStore, ObjectStore, S3ObjectStore
 from app.core.telemetry import configure_telemetry, instrument_app
+from app.modules.checklists.service import ChecklistService
+from app.modules.families.projections import SnapshotProjector
+from app.modules.families.service import FamilyService
 from app.modules.files.service import FileService
 from app.modules.identity import mfa
 from app.modules.identity.passwords import PasswordService
@@ -39,9 +44,11 @@ from app.modules.onboarding.profile import ProfileCrypto
 from app.modules.onboarding.service import OnboardingService
 from app.modules.onboarding.verifications import KycWorker
 from app.modules.organisations.admin_service import AdminOrgService
+from app.modules.readiness.service import ReadinessService
 from app.modules.team.service import TeamService
 from app.ports.antivirus import Antivirus, ClamdAntivirus, FakeAntivirus
 from app.ports.bot import BotVerifier, DevBotVerifier, TurnstileVerifier
+from app.ports.core_platform import CorePlatformPort, FakeCoreAdapter, UnavailableCore
 from app.ports.email import EmailSender
 from app.ports.kyc import KycProvider
 
@@ -69,7 +76,14 @@ class Services:
     team: TeamService
     keys: KeyService
     admin_orgs: AdminOrgService
+    core: CorePlatformPort
+    cursors: CursorCodec
+    families: FamilyService
+    projector: SnapshotProjector
+    checklists: ChecklistService
+    readiness: ReadinessService
     admin_auth: AdminAuthenticator | None = None
+    customer_auth: CustomerAuthenticator | None = None
     extras: dict[str, object] = field(default_factory=dict)
 
     async def aclose(self) -> None:
@@ -113,9 +127,20 @@ def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
     blind_index = BlindIndex(_key_bytes(settings.blind_index_key, name="blind_index_key", dev_fallback=local))
     store, antivirus, kyc, _ = _adapters(settings, local=local, store=None, kyc=None)
     audit = AuditWriter(cipher, db)
+    core: CorePlatformPort = FakeCoreAdapter() if local else UnavailableCore()
+    projector = SnapshotProjector(core)
+    checklists = ChecklistService(audit, core)
+    families = FamilyService(
+        db=db, audit=audit, cipher=cipher, blind_index=blind_index, limiter=RateLimiter(None), core=core
+    )
     return [
         KycWorker(kyc, ProfileCrypto(cipher, blind_index), cipher, audit).consumer(),
         FileService(store, antivirus, audit).scanner_consumer(),
+        projector.link_consumer(),
+        projector.core_consumer(),
+        checklists.activation_consumer(),
+        checklists.signal_consumer(),
+        families.expiry_consumer(),
     ]
 
 
@@ -160,6 +185,7 @@ def build_services(
     email: EmailSender | None = None,
     store: ObjectStore | None = None,
     kyc: KycProvider | None = None,
+    core: CorePlatformPort | None = None,
 ) -> Services:
     local = settings.env in (Environment.DEV, Environment.CI)
     database_url = _secret(settings.database_url)
@@ -236,6 +262,18 @@ def build_services(
         if settings.admin_jwks
         else None
     )
+    if core is None:
+        core = FakeCoreAdapter() if local else UnavailableCore()  # fail closed until integrated
+    customer_auth = (
+        CustomerAuthenticator.from_json(
+            settings.customer_jwks,
+            issuer=settings.customer_token_issuer,
+            audience=settings.customer_token_audience,
+        )
+        if settings.customer_jwks
+        else None
+    )
+    cursors = CursorCodec([_key_bytes(settings.cursor_hmac_key, name="cursor_hmac_key", dev_fallback=local)])
     return Services(
         settings=settings,
         db=db,
@@ -259,6 +297,15 @@ def build_services(
         keys=KeyService(audit),
         admin_orgs=AdminOrgService(db, audit, email),
         admin_auth=admin_auth,
+        core=core,
+        cursors=cursors,
+        families=FamilyService(
+            db=db, audit=audit, cipher=cipher, blind_index=blind_index, limiter=limiter, core=core
+        ),
+        projector=SnapshotProjector(core, redis),
+        checklists=ChecklistService(audit, core),
+        readiness=ReadinessService(core, redis),
+        customer_auth=customer_auth,
     )
 
 

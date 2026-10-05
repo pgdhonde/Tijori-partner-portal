@@ -9,6 +9,8 @@ import 'package:tijori_partner/features/auth/enrol_screen.dart';
 import 'package:tijori_partner/features/auth/login_screen.dart';
 import 'package:tijori_partner/features/auth/mfa_screen.dart';
 import 'package:tijori_partner/features/dev/gallery_screen.dart';
+import 'package:tijori_partner/features/families/families_screen.dart';
+import 'package:tijori_partner/features/family_detail/family_detail_screen.dart';
 import 'package:tijori_partner/features/onboarding/agreements_view.dart';
 import 'package:tijori_partner/features/onboarding/apply_screen.dart';
 import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
@@ -36,6 +38,7 @@ const onboardingPaths = {
 /// Screens built so far; other navigation items show a placeholder.
 final Map<String, Widget Function()> builtScreens = {
   '/onboarding': OnboardingScreen.new,
+  '/families': FamiliesScreen.new,
   '/org/team': TeamScreen.new,
   '/org/roles': RolesScreen.new,
   '/org/branches': BranchesScreen.new,
@@ -114,6 +117,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/onboarding',
             builder: (_, _) => const OnboardingScreen(),
+          ),
+          GoRoute(
+            path: '/families/:id',
+            redirect: (_, state) =>
+                '/families/${state.pathParameters['id']}/overview',
+          ),
+          GoRoute(
+            path: '/families/:id/:tab',
+            builder: (_, state) => FamilyDetailScreen(
+              key: ValueKey(state.pathParameters['id']),
+              familyId: state.pathParameters['id']!,
+              tab: state.pathParameters['tab'],
+            ),
           ),
           for (final item in phaseOneNavigation)
             GoRoute(

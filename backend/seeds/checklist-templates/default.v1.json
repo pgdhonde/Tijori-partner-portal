@@ -1,0 +1,17 @@
+{
+  "$comment": "Tijori default onboarding checklist (T-077, REQ-CHK-001). SYSTEM_SIGNAL items are completed only by customer-side core events (REQ-CHK-003); PARTNER_REVIEW items are partner work. Seeded by migration 0012; changes ship as a new version.",
+  "code": "DEFAULT",
+  "version": 1,
+  "items": [
+    {"code": "account.created", "label": "Family account created", "source": "SYSTEM_SIGNAL", "signal": "core.family.created"},
+    {"code": "contact.email_verified", "label": "Email address verified", "source": "SYSTEM_SIGNAL", "signal": "core.customer.email_verified", "due_offset_days": 3},
+    {"code": "contact.mobile_verified", "label": "Mobile number verified", "source": "SYSTEM_SIGNAL", "signal": "core.customer.mobile_verified", "due_offset_days": 3},
+    {"code": "members.added", "label": "Family members added", "source": "SYSTEM_SIGNAL", "signal": "core.family.member_added", "due_offset_days": 7},
+    {"code": "trusted_contact.added", "label": "Trusted contact added", "source": "SYSTEM_SIGNAL", "signal": "core.trusted_contact.added", "due_offset_days": 14},
+    {"code": "sharing.reviewed", "label": "Sharing settings reviewed", "source": "SYSTEM_SIGNAL", "signal": "core.sharing.reviewed", "due_offset_days": 14},
+    {"code": "intro.call_held", "label": "Introductory call held", "source": "PARTNER_REVIEW", "due_offset_days": 7},
+    {"code": "goals.captured", "label": "Family goals and concerns noted", "source": "PARTNER_REVIEW", "due_offset_days": 14},
+    {"code": "documents.identified", "label": "Key documents to collect identified", "source": "PARTNER_REVIEW", "due_offset_days": 21},
+    {"code": "review.scheduled", "label": "First readiness review scheduled", "source": "PARTNER_REVIEW", "due_offset_days": 30}
+  ]
+}

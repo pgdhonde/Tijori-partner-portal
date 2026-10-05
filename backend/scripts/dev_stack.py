@@ -172,7 +172,10 @@ def serve(cluster: pg.PgCluster, port: int) -> None:
     services = build_services(settings, redis=fakeredis.FakeAsyncRedis(), email=DevMailbox(mailbox))
 
     async def seed_then_release() -> None:
+        from scripts.dev_families import seed_families  # noqa: PLC0415
+
         await seed(services)
+        await seed_families(services, DEMO_EMAIL)  # demo families for the M3 screens
         await services.db.dispose()  # the server runs on a different event loop
 
     asyncio.run(seed_then_release())

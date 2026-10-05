@@ -189,6 +189,13 @@ Core events consumed (topic `core.*`): `core.family.created`, `core.family.membe
 
 The partner module stores only **projections** of core data that it needs for list performance: `partner_family_snapshots`. It never stores copies of vault content.
 
+**Implemented in M3 (2026-10-06):**
+- **Port surface.** `app/ports/core_platform.py` provides `get_family_profile`, `get_readiness`, `get_category_schema`, `notify_customer` and `invite_to_link`.
+  - `invite_to_link` returns the family ID only when the contact is already a customer; otherwise core sends a sign-up link carrying a one-time claim token.
+  - `list_family_approvers` and `get_customer_public_keys` arrive with M4.
+- **Adapters.** `FakeCoreAdapter` runs in dev and tests. `UnavailableCore` is the deployed default until the HTTP adapter exists, so every family read returns 503 rather than guessing.
+- **Core events and the worker.** Core events name a family, not an organisation. The worker therefore reads that family's links in a *system* context: `app.surface = 'system'`, a `worker_system_read` SELECT policy for `partner_worker` only. It then switches to each organisation's tenant context (`use_org`) to write.
+
 ---
 
 ## 4. Deployment architecture
@@ -1642,6 +1649,14 @@ stateDiagram-v2
   PAUSED --> ENDED
   ENDED --> [*]
 ```
+
+**Implemented in M3 (2026-10-06):**
+- **One writer.** `app/modules/families/links.py` is the only writer of link status.
+- **Extra transitions.** It adds two transitions the diagram implies:
+  - `PENDING → ENDED` by the partner (`cancel`, withdrawing its own invitation);
+  - `PAUSED → ACTIVE` (`resume`).
+- **Unbound invitations.** A link to someone who is not yet a customer has no `family_id` until they sign up and claim it. The claim runs through the `SECURITY DEFINER` function `tj_claim_family_link`, is single-use and expires after 30 days.
+- **Partner-facing IDs.** Partners address families by their **link** ID (`lnk_…`), never the core family ID, so two organisations serving the same family cannot correlate it. This is a deviation from the `fam_…` examples in §13.4.
 
 ### 15.4 Information / document request (REQ-IREQ-002)
 

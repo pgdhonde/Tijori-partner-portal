@@ -209,6 +209,42 @@ void main() {
     );
   });
 
+  test('M3 family responses match their schemas', () async {
+    final api = FakePartnerApi();
+    conforms(
+      'GET',
+      '/families',
+      await call(api, 'GET', '/families', headers: auth),
+    );
+    for (final (template, path) in [
+      ('/families/{link_id}', '/families/lnk_01'),
+      ('/readiness/{link_id}', '/readiness/lnk_01'),
+      ('/families/{link_id}/checklist', '/families/lnk_01/checklist'),
+      ('/families/{link_id}/activity', '/families/lnk_01/activity'),
+    ]) {
+      conforms('GET', template, await call(api, 'GET', path, headers: auth));
+    }
+    api.readinessShared = false;
+    conforms(
+      'GET',
+      '/readiness/{link_id}',
+      await call(api, 'GET', '/readiness/lnk_01', headers: auth),
+    );
+    conforms(
+      'POST',
+      '/families/invitations',
+      await call(
+        api,
+        'POST',
+        '/families/invitations',
+        headers: auth,
+        status: 201,
+        body: {'display_name': 'Shah Family', 'email': 'n@s.in'},
+      ),
+      status: 201,
+    );
+  });
+
   test('the contract check itself rejects a wrong shape', () {
     final result = responseSchema('GET', '/api/v1/partner/me', 200).validate({
       'id': 'pus_01',

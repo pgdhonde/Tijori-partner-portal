@@ -12,12 +12,15 @@ class TjCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: TjColors.surface,
+    // A Material (not a coloured box) so list tiles and checkboxes inside the
+    // card keep their hover and ink feedback.
+    return Material(
+      color: TjColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TjRadius.lg),
-        border: Border.all(color: TjColors.border),
+        side: const BorderSide(color: TjColors.border),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(TjSpace.xl),
         child: Column(
@@ -174,16 +177,27 @@ class TjStatTile extends StatelessWidget {
 
 /// Tabs with 48 px targets; used for the family detail tabs (T-081).
 class TjTabs extends StatelessWidget {
-  const TjTabs({required this.tabs, required this.children, super.key});
+  const TjTabs({
+    required this.tabs,
+    required this.children,
+    this.initialIndex = 0,
+    this.onChanged,
+    super.key,
+  });
 
   final List<String> tabs;
   final List<Widget> children;
+  final int initialIndex;
+
+  /// Lets the page keep the selected tab in the URL (deep links).
+  final ValueChanged<int>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     assert(tabs.length == children.length, 'one child per tab');
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: initialIndex.clamp(0, tabs.length - 1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -195,6 +209,7 @@ class TjTabs extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
             unselectedLabelStyle: const TextStyle(fontSize: 16),
+            onTap: onChanged,
             tabs: [
               for (final t in tabs) Tab(height: 48, text: t),
             ],

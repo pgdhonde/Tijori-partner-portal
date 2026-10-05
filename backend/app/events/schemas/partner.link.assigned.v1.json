@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.link.assigned v1",
+  "description": "A family's branch, team or advisor assignment changed. Consumers: notifications to the new assignee, projections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "link_id",
+    "assigned_by"
+  ],
+  "properties": {
+    "link_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "assigned_by": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "user_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "team_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "branch_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    }
+  }
+}

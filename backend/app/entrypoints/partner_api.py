@@ -10,6 +10,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
+from app.modules.families.router_partner import router as families_router
 from app.modules.identity.router_partner import router as identity_router
 from app.modules.keys.router_partner import router as keys_router
 from app.modules.onboarding.router_partner import router as onboarding_router
@@ -27,6 +28,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     organisation_router,
     team_router,
     keys_router,
+    families_router,
 )
 
 

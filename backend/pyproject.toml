@@ -71,6 +71,7 @@ extend-immutable-calls = [
   "app.authz.guards.session",
   "app.authz.guards.authorize",
   "app.authz.admin_context.admin_authorize",
+  "app.authz.customer_context.customer_session",
 ]
 
 [tool.ruff.lint.per-file-ignores]

@@ -161,27 +161,102 @@ async def admin_client(admin_services: Any) -> AsyncIterator[Any]:
 
 @pytest.fixture
 async def pipeline(services: Any, worker_db: Database) -> Any:
-    """Relay + in-memory broker + the M2 consumers (KYC, antivirus), running as partner_worker."""
+    """Relay + in-memory broker + the worker consumers, running as partner_worker.
+
+    Consumers share the API's fake core platform and object store, as one dev stack would.
+    """
     from app.audit.writer import AuditWriter  # noqa: PLC0415
     from app.core.broker import InMemoryBroker  # noqa: PLC0415
+    from app.core.clock import utcnow  # noqa: PLC0415
     from app.core.consumer import ConsumerRuntime  # noqa: PLC0415
     from app.core.relay import OutboxRelay  # noqa: PLC0415
+    from app.modules.checklists.service import ChecklistService  # noqa: PLC0415
+    from app.modules.families.projections import SnapshotProjector  # noqa: PLC0415
+    from app.modules.families.service import FamilyService  # noqa: PLC0415
     from app.modules.files.service import FileService  # noqa: PLC0415
     from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
 
     broker = InMemoryBroker(max_deliveries=3)
     runtime = ConsumerRuntime(worker_db, broker)
     audit = AuditWriter(services.cipher, worker_db)
-    await runtime.register(
-        KycWorker(services.kyc, services.onboarding.crypto, services.cipher, audit).consumer()
+    projector = SnapshotProjector(services.core, services.redis)
+    checklists = ChecklistService(audit, services.core)
+    families = FamilyService(
+        db=worker_db,
+        audit=audit,
+        cipher=services.cipher,
+        blind_index=services.blind_index,
+        limiter=services.limiter,
+        core=services.core,
     )
-    await runtime.register(FileService(services.store, services.antivirus, audit).scanner_consumer())
+    for consumer in (
+        KycWorker(services.kyc, services.onboarding.crypto, services.cipher, audit).consumer(),
+        FileService(services.store, services.antivirus, audit).scanner_consumer(),
+        projector.link_consumer(),
+        projector.core_consumer(),
+        checklists.activation_consumer(),
+        checklists.signal_consumer(),
+        families.expiry_consumer(),
+    ):
+        await runtime.register(consumer)
     relay = OutboxRelay(worker_db, broker)
 
     class Pipeline:
+        def __init__(self) -> None:
+            self.broker = broker
+            self.projector = projector
+            self.families = families
+            self.db = worker_db
+
         async def drain(self) -> None:
             for _ in range(5):  # consumers may emit further events
                 await relay.publish_batch()
                 await broker.drain()
 
+        async def core_event(self, event_type: str, family_id: Any, **data: Any) -> None:
+            """Deliver an event as the core platform would (it has no organisation)."""
+            from app.core.events import Event  # noqa: PLC0415
+            from app.core.ids import uuid7  # noqa: PLC0415
+
+            event = Event(
+                uuid7(), event_type, 1, utcnow(), "family", family_id, None, None, family_id,
+                {"family_id": str(family_id), **data},
+            )  # fmt: skip
+            await broker.publish(event_type, event.to_bytes(), message_id=str(event.id))
+            await broker.drain()
+
     return Pipeline()
+
+
+@pytest.fixture
+def customer_idp() -> object:
+    from tests.support.auth import CustomerIdP  # noqa: PLC0415
+
+    return CustomerIdP()
+
+
+@pytest.fixture
+async def customer_db(clean_db: PgCluster) -> AsyncIterator[Database]:
+    database = Database(clean_db.sqlalchemy_url("customer_partner_app"), use_null_pool=True)
+    yield database
+    await database.dispose()
+
+
+@pytest.fixture
+async def customer_client(
+    test_settings: Any, customer_db: Database, redis: Any, email: Any, services: Any, customer_idp: Any
+) -> AsyncIterator[Any]:
+    import httpx2  # noqa: PLC0415
+
+    from app.bootstrap import build_services  # noqa: PLC0415
+    from app.entrypoints.customer_partner_api import build as build_customer  # noqa: PLC0415
+    from tests.support.auth import CUSTOMER_ISSUER  # noqa: PLC0415
+
+    settings = test_settings.model_copy(
+        update={"customer_jwks": customer_idp.jwks_json(), "customer_token_issuer": CUSTOMER_ISSUER}
+    )
+    built = build_services(settings, db=customer_db, redis=redis, email=email, core=services.core)
+    app = build_customer(settings, built)
+    transport = httpx2.ASGITransport(app=app, client=("198.51.100.20", 53000))
+    async with httpx2.AsyncClient(transport=transport, base_url="https://app.tijori.ai") as http:
+        yield http

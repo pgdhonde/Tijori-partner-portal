@@ -81,3 +81,30 @@ async def set_rls_context(session: AsyncSession, context: RlsContext) -> None:
             "family_id": str(context.family_id) if context.family_id else "",
         },
     )
+
+
+SYSTEM_SURFACE = "system"
+
+
+async def use_system(session: AsyncSession) -> None:
+    """Worker-only system context (design §7.7): cross-organisation *reads* of the few tables
+    with a ``worker_system_read`` policy, to fan a core event out to every linked organisation.
+    No organisation is set, so tenant writes and audit inserts are refused until ``use_org``."""
+    await session.execute(
+        text("SELECT set_config('app.surface', :s, true), set_config('app.org_id', '', true)"),
+        {"s": SYSTEM_SURFACE},
+    )
+
+
+async def use_org(session: AsyncSession, org_id: uuid.UUID) -> None:
+    """Switch the transaction to one organisation's tenant context (and leave system context)."""
+    await session.execute(
+        text("SELECT set_config('app.surface', 'partner', true), set_config('app.org_id', :o, true)"),
+        {"o": str(org_id)},
+    )
+
+
+async def set_org(session: AsyncSession, org_id: uuid.UUID) -> None:
+    """Set the organisation without changing the surface, e.g. a customer acting on one org's link
+    (the audit and outbox rows of that action belong to the organisation)."""
+    await session.execute(text("SELECT set_config('app.org_id', :o, true)"), {"o": str(org_id)})

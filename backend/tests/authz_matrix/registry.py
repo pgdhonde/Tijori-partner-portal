@@ -99,4 +99,26 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("POST", "/api/v1/partner/team/{user_id}/keys/{key_id}/attest"): Spec(
         "capability", capability="key.attest"
     ),
+    # ---------------------------------------------------------------- M3: families (T-071-T-079)
+    ("GET", "/api/v1/partner/families"): Spec("capability", capability="family.read"),
+    ("GET", "/api/v1/partner/families/invitations"): Spec("capability", capability="family.invite"),
+    ("POST", "/api/v1/partner/families/invitations"): Spec("capability", capability="family.invite"),
+    ("POST", "/api/v1/partner/families/invitations/{link_id}/cancel"): Spec(
+        "capability", capability="family.invite"
+    ),
+    ("GET", "/api/v1/partner/families/{link_id}"): Spec("capability", capability="family.read"),
+    ("PUT", "/api/v1/partner/families/{link_id}/assignment"): Spec("capability", capability="family.assign"),
+    ("GET", "/api/v1/partner/families/{link_id}/activity"): Spec("capability", capability="family.read"),
+    ("GET", "/api/v1/partner/families/{link_id}/checklist"): Spec("capability", capability="checklist.read"),
+    ("PATCH", "/api/v1/partner/families/{link_id}/checklist/items/{item_id}"): Spec(
+        "capability", capability="checklist.manage"
+    ),
+    ("POST", "/api/v1/partner/families/{link_id}/checklist/items/{item_id}/remind"): Spec(
+        "capability", capability="checklist.manage"
+    ),
+    ("POST", "/api/v1/partner/families/{link_id}/checklist/items/{item_id}/comments"): Spec(
+        "capability", capability="checklist.manage"
+    ),
+    ("GET", "/api/v1/partner/readiness/{link_id}"): Spec("capability", capability="readiness.read"),
+    ("GET", "/api/v1/partner/readiness/{link_id}/history"): Spec("capability", capability="readiness.read"),
 }

@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     # Admin IdP (T-056): JWKS JSON with the admin token signing keys, and the issuer they carry.
     admin_jwks: str | None = None
     admin_token_issuer: str = "https://admin-idp.tijori.ai"  # noqa: S105 - an issuer URL
+    # Core platform (T-071): JWKS of the core app's customer tokens, and their issuer.
+    customer_jwks: str | None = None
+    customer_token_issuer: str = "https://app.tijori.ai"  # noqa: S105 - an issuer URL
 
     webauthn_rp_id: str = "localhost"
     webauthn_origin: str = "http://localhost:8080"

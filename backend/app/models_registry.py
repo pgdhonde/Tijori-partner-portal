@@ -18,6 +18,7 @@ MODEL_MODULES: tuple[str, ...] = (
     "app.modules.tiers.models",
     "app.modules.organisations.bank",
     "app.modules.keys.models",
+    "app.modules.checklists.models",
 )
 
 

@@ -14,6 +14,8 @@ enum StatusKind {
   grant,
   verification,
   deviceKey,
+  checklistItem,
+  permissionStatus,
 }
 
 @immutable
@@ -138,6 +140,25 @@ abstract final class StatusPresenter {
       ),
       'ACTIVE': StatusView('Active', TjTone.success, Icons.key),
       'REVOKED': StatusView('Revoked', TjTone.neutral, _stop),
+    },
+    StatusKind.checklistItem: {
+      'PENDING': StatusView(
+        'To do',
+        TjTone.neutral,
+        Icons.radio_button_unchecked,
+      ),
+      'DONE': StatusView('Done', TjTone.success, _ok),
+      'REVIEWED': StatusView('Reviewed', TjTone.success, _done),
+    },
+    StatusKind.permissionStatus: {
+      'NONE': StatusView(
+        'No access granted',
+        TjTone.neutral,
+        Icons.lock_outline,
+      ),
+      'PENDING': StatusView('Access requested', TjTone.info, _pending),
+      'ACTIVE': StatusView('Access granted', TjTone.success, _ok),
+      'ACTIVE_EXPIRING': StatusView('Access expiring', TjTone.warning, _warn),
     },
   };
 

@@ -92,4 +92,5 @@ def _json(data: dict[str, str]) -> str:
 # Jobs registered by modules as they are built (grant expiry sweep T-093, retention T-129, ...).
 JOBS: list[Job] = [
     Job("partitions.ensure", timedelta(hours=6)),
+    Job("families.expire_invitations", timedelta(hours=1)),
 ]

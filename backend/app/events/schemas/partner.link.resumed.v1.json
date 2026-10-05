@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.link.resumed v1",
+  "description": "A family resumed a paused link. Consumers: projections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "link_id",
+    "from_status",
+    "to_status",
+    "actor_type"
+  ],
+  "properties": {
+    "link_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from_status": {
+      "enum": [
+        "PENDING_CUSTOMER_ACCEPTANCE",
+        "ACTIVE",
+        "PAUSED",
+        "ENDED"
+      ]
+    },
+    "to_status": {
+      "enum": [
+        "PENDING_CUSTOMER_ACCEPTANCE",
+        "ACTIVE",
+        "PAUSED",
+        "ENDED"
+      ]
+    },
+    "actor_type": {
+      "enum": [
+        "CUSTOMER",
+        "PARTNER",
+        "SYSTEM"
+      ]
+    }
+  }
+}

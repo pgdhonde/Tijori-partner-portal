@@ -64,6 +64,8 @@ POLICIES: dict[str, Policy] = {
         Policy("public_application_ip", 5, 3600, fail_closed=True),
         Policy("public_application_email", 3, 86_400, fail_closed=True),
         Policy("key_pairing_lookup", 10, 600, fail_closed=True),
+        Policy("family_invite_user", 30, 3600, fail_closed=True),
+        Policy("customer_link_claim", 10, 600, fail_closed=True),
         Policy("general_user", 600, 60),
     )
 }

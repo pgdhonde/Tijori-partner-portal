@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-05 (M2). Backend: 492 tests pass (91.8% coverage), including the authorisation matrix over every partner route. Frontend: 56 tests pass; the web build compiles. Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0 and M1 are committed (`eee7e83`); M2 is not committed yet.
+Last updated 2026-10-06 (M3). Backend: 602 tests pass (91.8% coverage), including the authorisation matrix over every partner route. Frontend: 65 tests pass; the web build compiles. Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 committed (`302e500`); M3 not committed yet.
 
 **M0: foundation**
 
@@ -153,7 +153,6 @@ Last updated 2026-10-05 (M2). Backend: 492 tests pass (91.8% coverage), includin
 | T-045, T-047, T-048 | Done | Guard check counts routes and refuses zero. |
 | T-046 | Done | Cross-role scope leakage blocked and tested. |
 | T-049 | Done | Grant cases 6–7 pending M4. |
-| T-070 | Partly done | Schema only. |
 
 **M2: organisation, onboarding, team, keys**
 
@@ -175,6 +174,25 @@ Last updated 2026-10-05 (M2). Backend: 492 tests pass (91.8% coverage), includin
 | T-065 | Done | Key schema, challenge, registration with proof of possession (Ed25519 or ECDSA P-256 over RFC 8785 JCS with a `purpose` field), cross-sign, admin attestation, refusal of private material (fuzz cases), never deleted. |
 | T-066 | Partly done | Done: hand-written `web/js/tj-keys.js` (non-extractable WebCrypto keys in IndexedDB, X25519/Ed25519 with a P-256 fallback, signing, fingerprints). Dart JCS shares vectors with the backend. A Node check confirms that browser signatures verify on the server (CI step). **Pending (M4):** the vendored `@hpke` bundle, the crypto worker, `PlaintextVault`, and RFC 9180 vectors in Playwright. |
 | T-067 | Done | Revocation (step-up), first-device setup, pairing-code cross-signing with locally computed fingerprints, pending-attestation view. Settings › Device keys. |
+
+**M3: families and readiness**
+
+| Task | Status | Notes |
+|---|---|---|
+| T-070 | Done | Links: encrypted invitation contact with a blind index, consent record (scope, approver, approval ref), 30-day expiry. Snapshots, readiness history and checklist tables. Customer RLS by family; customer DB role gets column-level grants only; worker system read policy. Link state machine with a full transition-table test. |
+| T-071 | Done (deviation) | Partner invitations: idempotent, rate-limited, tier-limited, no enumeration. Customer API `/app/partner-links` (list, claim, accept with scope, decline, pause, resume, end) with core-issued token verification (`aud=customer`, family from the token, approver role and sign-in within the last 5 minutes for decisions). **Deviation:** families are addressed by link ID (`lnk_…`), not core family ID. **Pending:** revocation on link end (T-095). |
+| T-072 | Done | Projection consumers for `partner.link.*`, `core.family.*` and `core.readiness.updated`. Facts are re-fetched from the core port; profile versions and readiness `computed_at` are guarded; data outside the summary scope is stored as NULL; full rebuild. Lag SLO in staging is pending (no staging yet). |
+| T-073 | Done | List with visibility semi-join first, filters, search (name and contact only, trigram), signed keyset cursors, `redacted[]`. **Pending:** perf test on 100k links (T-133). |
+| T-074 | Done | Allow-list summary model (`extra=forbid`); a test asserts no vault-like fields. A pending, paused or ended link returns 404. |
+| T-075 | Done | Branch, team and advisor assignment. Scope-bounded assigners; the advisor must be able to see families; history kept; authz versions bumped. |
+| T-076 | Done | Readiness through the core port with a 5-minute Redis cache (cleared on `core.readiness.updated`); labels come from Tijori's category schema; `NOT_SHARED` and `NOT_YET_COMPUTED` states; history endpoint. Core down returns 503. |
+| T-077 | Done | Versioned templates (JSON Schema); default template with 10 items (6 family steps, 4 partner steps); instantiated on `partner.link.activated`; family steps are completed only by core events. |
+| T-078 | Done | Assign, done (partner steps only), reviewed (only after done), reminders (1 per 24 h, Tijori template wording via the core port), comments. Everything audited. |
+| T-079 | Done | Activity feed from the organisation's own audit rows with keyset pagination; event types allow-listed for non-auditors. **Pending:** perf test on 1M audit rows (T-133). |
+| T-080 | Done | Families table: sortable columns, search, filter dialog, saved presets (filter values only, in localStorage), "Not shared" for redacted values, empty state with an invite CTA, invitations dialog. Golden and E2E tests are deferred (T-134). |
+| T-081 | Done | Family detail: Overview, Readiness, Checklist and Activity tabs (later-phase tabs hidden), deep links `/families/:id/:tab`, advisor reassignment. "Request missing information" pre-selects item codes and routes to `/requests` (the request composer is T-100). |
+
+The dev stack seeds three demo families into the fake core on every start and links them to the demo organisation once (`scripts/dev_families.py`).
 
 ---
 

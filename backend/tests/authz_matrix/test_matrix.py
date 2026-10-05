@@ -179,13 +179,14 @@ _PATH_PREFIXES = {
     "{team_id}": Prefix.TEAM,
     "{user_id}": Prefix.USER,
     "{key_id}": Prefix.KEY,
+    "{link_id}": Prefix.FAMILY_LINK,
 }
 
 
 def _fill(path: str) -> str:
     for param, prefix in _PATH_PREFIXES.items():
         path = path.replace(param, encode_id(prefix, uuid.uuid4()))
-    return path.replace("{section}", "organisation")
+    return path.replace("{section}", "organisation").replace("{item_id}", str(uuid.uuid4()))
 
 
 def test_capability_specs_name_the_real_guard() -> None:

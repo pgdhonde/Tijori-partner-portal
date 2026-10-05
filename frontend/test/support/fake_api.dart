@@ -138,6 +138,206 @@ class FakePartnerApi {
     return _problem(404, 'RESOURCE_NOT_FOUND');
   }
 
+  // ------------------------------------------------------ M3 endpoints
+
+  /// Families the signed-in user can see. Empty to test the empty state.
+  final List<Map<String, dynamic>> families = [
+    _family('lnk_01', 'Mehta Family', 54, sharePlan: false),
+    _family('lnk_02', 'Iyer Family', 72),
+  ];
+  bool readinessShared = true;
+  final List<String> reminders = [];
+  final Map<String, String> checklistStatus = {
+    'item-sys': 'PENDING',
+    'item-partner': 'PENDING',
+  };
+
+  static Map<String, dynamic> _family(
+    String id,
+    String name,
+    int readiness, {
+    bool sharePlan = true,
+  }) => {
+    'id': id,
+    'display_name': name,
+    'primary_contact': 'R. Contact',
+    'plan': sharePlan ? 'FAMILY_PLUS' : null,
+    'city': 'Pune',
+    'assigned_advisor': {'id': 'pus_01', 'name': 'Asha Rao'},
+    'readiness_score': readiness,
+    'onboarding_status': 'MEMBERS_ADDED',
+    'open_tasks': 0,
+    'missing_information_count': 3,
+    'last_interaction_at': '2026-10-05T09:00:00Z',
+    'next_action': null,
+    'permission_status': 'NONE',
+    'link_status': 'ACTIVE',
+    'redacted': sharePlan ? <String>[] : ['plan'],
+  };
+
+  http.Response? _m3(String method, String path, Map<String, dynamic> body) {
+    if (path == '/families' && method == 'GET') {
+      return _json({
+        'data': families,
+        'page': {'next_cursor': null, 'has_more': false},
+      });
+    }
+    if (path == '/families/invitations' && method == 'GET') {
+      return _json({'data': <Object>[]});
+    }
+    if (path == '/families/invitations' && method == 'POST') {
+      return _json({
+        'id': 'lnk_09',
+        'display_name': body['display_name'],
+        'contact': 'r***@x.in',
+        'status': 'PENDING_CUSTOMER_ACCEPTANCE',
+        'created_at': '2026-10-05T09:00:00Z',
+        'expires_at': '2026-11-04T09:00:00Z',
+      }, status: 201);
+    }
+    final m = RegExp(
+      r'^/(families|readiness)/(lnk_\w+)(?:/(\w+))?(?:/items/([\w-]+)(?:/(\w+))?)?$',
+    ).firstMatch(path);
+    if (m == null) return null;
+    final family = families.where((f) => f['id'] == m.group(2)).firstOrNull;
+    if (family == null) return _problem(404, 'RESOURCE_NOT_FOUND');
+    final id = family['id'] as String;
+    if (m.group(1) == 'readiness') {
+      return _json(
+        readinessShared
+            ? {
+                'family_id': id,
+                'status': 'AVAILABLE',
+                'computed_at': '2026-10-05T08:00:00Z',
+                'overall': family['readiness_score'],
+                'dimensions': {'information': 66, 'document': 52},
+                'categories': [
+                  {
+                    'code': 'PROPERTY',
+                    'label': 'Property',
+                    'score': 62,
+                    'missing': [
+                      {
+                        'item_code': 'property.insurance_policy',
+                        'label': 'Property insurance',
+                        'kind': 'DOCUMENT',
+                      },
+                    ],
+                  },
+                ],
+              }
+            : {
+                'family_id': id,
+                'status': 'NOT_SHARED',
+                'computed_at': null,
+                'overall': null,
+                'dimensions': null,
+                'categories': <Object>[],
+              },
+      );
+    }
+    switch ((method, m.group(3), m.group(5))) {
+      case ('GET', null, _):
+        return _json({
+          'id': id,
+          'display_name': family['display_name'],
+          'primary_contact': family['primary_contact'],
+          'members_count': 4,
+          'readiness_score': family['readiness_score'],
+          'categories_completed': ['IDENTITY'],
+          'onboarding_status': 'MEMBERS_ADDED',
+          'open_requests': 0,
+          'active_permissions': 0,
+          'assigned_advisor': family['assigned_advisor'],
+          'link': {
+            'origin': 'REFERRAL',
+            'since': '2026-10-01T00:00:00Z',
+            'summary_scope': {
+              'primary_contact': true,
+              'members_count': true,
+              'plan': false,
+              'city': true,
+              'readiness': readinessShared,
+            },
+            'branch_id': null,
+            'team_id': null,
+          },
+          'redacted': ['plan'],
+        });
+      case ('GET', 'checklist', _):
+        return _json(_checklist(id));
+      case ('GET', 'activity', _):
+        return _json({
+          'data': [
+            {
+              'id': 'aud_01',
+              'occurred_at': '2026-10-05T09:00:00Z',
+              'event_type': 'family.link_changed',
+              'label': 'The family accepted the link',
+              'actor_type': 'CUSTOMER',
+              'actor_name': null,
+            },
+          ],
+          'page': {'next_cursor': null, 'has_more': false},
+        });
+      case ('PATCH', 'checklist', null):
+        final item = m.group(4)!;
+        if (item == 'item-sys' && body['status'] == 'DONE') {
+          return _problem(
+            422,
+            'VALIDATION_FAILED',
+            field: 'status',
+            message: 'The family completes this step in the Tijori app.',
+          );
+        }
+        checklistStatus[item] = body['status'] as String;
+        return _json(_checklist(id));
+      case ('POST', 'checklist', 'remind'):
+        final item = m.group(4)!;
+        if (reminders.contains(item)) return _problem(429, 'RATE_LIMITED');
+        reminders.add(item);
+        return _json(_checklist(id));
+    }
+    return _problem(404, 'RESOURCE_NOT_FOUND');
+  }
+
+  Map<String, dynamic> _checklist(String id) => {
+    'family_id': id,
+    'template_version': 1,
+    'onboarding_status': 'MEMBERS_ADDED',
+    'items': [
+      for (final (itemId, code, label, source) in const [
+        (
+          'item-sys',
+          'contact.email_verified',
+          'Email verified',
+          'SYSTEM_SIGNAL',
+        ),
+        (
+          'item-partner',
+          'intro.call_held',
+          'Introductory call',
+          'PARTNER_REVIEW',
+        ),
+      ])
+        {
+          'id': itemId,
+          'item_code': code,
+          'label': label,
+          'source': source,
+          'status': checklistStatus[itemId],
+          'due_at': null,
+          'assigned_to': null,
+          'completed_at': null,
+          'reviewed_at': null,
+          'can_remind_after': reminders.contains(itemId)
+              ? '2099-01-01T00:00:00Z'
+              : null,
+          'comments': <Object>[],
+        },
+    ],
+  };
+
   // ------------------------------------------------------ M2 endpoints
 
   static const _ownerCapabilities = [
@@ -152,6 +352,12 @@ class FakePartnerApi {
     'branch.manage',
     'team.manage',
     'key.attest',
+    'family.read',
+    'family.invite',
+    'family.assign',
+    'readiness.read',
+    'checklist.read',
+    'checklist.manage',
   ];
 
   http.Response? _m2(
@@ -187,7 +393,13 @@ class FakePartnerApi {
         path.startsWith('/organisation') ||
         path.startsWith('/keys') ||
         path == '/auth/step-up';
-    if (!protected) return null;
+    if (!protected) {
+      if (!path.startsWith('/families') && !path.startsWith('/readiness')) {
+        return null;
+      }
+      if (!authed) return _problem(401, 'AUTH_REQUIRED');
+      return _m3(method, path, body);
+    }
     if (!authed) return _problem(401, 'AUTH_REQUIRED');
     if (path == '/auth/step-up') {
       stepUps.add(body);
@@ -405,7 +617,14 @@ class FakePartnerApi {
     ],
     'capabilities': owner
         ? _ownerCapabilities
-        : ['family.read', 'request.create', 'org.read'],
+        : [
+            'family.read',
+            'request.create',
+            'org.read',
+            'readiness.read',
+            'checklist.read',
+            'checklist.manage',
+          ],
     'session': {
       'id': 'ses_current',
       'idle_timeout_s': 900,
