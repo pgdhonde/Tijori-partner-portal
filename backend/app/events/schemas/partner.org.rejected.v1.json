@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.org.rejected v1",
+  "description": "The application was rejected. Consumers: notifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "org_id",
+    "from_status",
+    "to_status",
+    "actor_type",
+    "reason_code"
+  ],
+  "properties": {
+    "org_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from_status": {
+      "enum": [
+        "DRAFT",
+        "SUBMITTED",
+        "UNDER_REVIEW",
+        "ADDITIONAL_INFO_REQUIRED",
+        "APPROVED",
+        "ACTIVE",
+        "SUSPENDED",
+        "REJECTED",
+        "TERMINATED"
+      ]
+    },
+    "to_status": {
+      "enum": [
+        "DRAFT",
+        "SUBMITTED",
+        "UNDER_REVIEW",
+        "ADDITIONAL_INFO_REQUIRED",
+        "APPROVED",
+        "ACTIVE",
+        "SUSPENDED",
+        "REJECTED",
+        "TERMINATED"
+      ]
+    },
+    "actor_type": {
+      "enum": [
+        "PARTNER",
+        "ADMIN"
+      ]
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z][A-Z0-9_]{1,60}$"
+    }
+  }
+}

@@ -61,6 +61,9 @@ POLICIES: dict[str, Policy] = {
         Policy("auth_password_reset_ip", 5, 900, fail_closed=True),
         Policy("auth_password_reset_account", 3, 3600, fail_closed=True),
         Policy("auth_refresh_session", 30, 60, fail_closed=True),
+        Policy("public_application_ip", 5, 3600, fail_closed=True),
+        Policy("public_application_email", 3, 86_400, fail_closed=True),
+        Policy("key_pairing_lookup", 10, 600, fail_closed=True),
         Policy("general_user", 600, 60),
     )
 }

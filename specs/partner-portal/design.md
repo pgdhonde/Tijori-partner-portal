@@ -571,7 +571,9 @@ Registration (`POST /partner/keys`, step-up):
   "suite": "TJ-SHARE-v1",
   "enc_public_key": "base64url(raw)",
   "sig_public_key": "base64url(raw)",
-  "pop_signature": "sig_priv( JCS({challenge, user_id, device_id, enc_public_key, sig_public_key}) )",
+  "challenge_id": "kch_…",
+  "challenge": "base64url(32 random bytes)",
+  "pop_signature": "sig_priv( JCS({purpose: \"tj-key-registration-v1\", challenge, user_id, device_id, suite, enc_public_key, sig_public_key}) )",
   "endorsement": { "type": "CROSS_SIGN", "by_key_id": "key_…", "signature": "…" }   // or {"type":"ADMIN_ATTESTATION"} or {"type":"FIRST_DEVICE"}
 }
 ```
@@ -579,7 +581,9 @@ Registration (`POST /partner/keys`, step-up):
 - `challenge` comes from `POST /partner/keys/challenge` (single-use, 5 min).
 - `FIRST_DEVICE` is allowed only if the user has no `ACTIVE` keys.
 - `ADMIN_ATTESTATION` creates the key in `PENDING_ATTESTATION` status. An Owner/Admin approves it via `POST /partner/team/{user_id}/keys/{key_id}/attest` (step-up).
-- Fingerprint = first 160 bits of SHA-256 over `suite || enc_pub || sig_pub`, shown as 8 groups of 5 base32 characters (REQ-KEY-007).
+- Fingerprint = first 160 bits of SHA-256 over `suite || enc_pub || sig_pub`, shown as 8 groups of 4 base32 characters (160 bits is exactly 32 characters; corrected 2026-10-05 from "groups of 5") (REQ-KEY-007).
+- **Signed statements** (implemented 2026-10-05): every statement a device key signs carries a `purpose` (`tj-key-registration-v1`, `tj-key-endorsement-v1`), so a signature made for one purpose can never be replayed as another. The registration statement also binds the `suite`. The cross-sign endorsement is `JCS({purpose, user_id, suite, enc_public_key, sig_public_key, fingerprint})`, signed by an ACTIVE key of the same user. ECDSA signatures use WebCrypto's raw `r||s` form. Browser and server canonicalise with RFC 8785 and share test vectors (`frontend/test/fixtures/jcs_vectors.json`).
+- **Pairing for cross-signing** (T-067): the new device posts its public keys to `POST /partner/keys/pairings` and shows an 8-character code (10 min, hashed at rest). The existing device looks it up (`GET /partner/keys/pairings/lookup?code=`, rate-limited, same user only), recomputes the fingerprint locally, and posts the endorsement after the user confirms both fingerprints match (`POST /partner/keys/pairings/{id}/endorse`, step-up). The server verifies the signature before relaying it. The new device then registers with `CROSS_SIGN`. The server only ever sees public keys.
 - Request schemas reject any property named like `private*`, `priv*`, `secret*`, `d`, or a JWK containing `"d"` (REQ-KEY-003).
 
 ### 8.4 Envelope format
@@ -1537,6 +1541,17 @@ Authorisation on this surface: a customer token (core-issued, `aud=customer`); `
 `GET /admin/partners/organisations[?status=]`, `GET /{id}`, `POST /{id}/review/start`, `POST /{id}/review/request-info`, `POST /{id}/approve`, `POST /{id}/reject`, `POST /{id}/activate`, `POST /{id}/suspend`, `POST /{id}/reinstate`, `POST /{id}/terminate`, `PUT /{id}/tier`, `PUT /{id}/commission-plan`, `PATCH /verifications/{id}`, `POST /{id}/training-attestation`, `CRUD /tiers`, `/commission-plans`, `/attribution-rules`, `/onboarding-templates`, `/purposes`, `/agreement-templates`, `/workflow-definitions` (P2), `POST /commissions/{id}/hold|release|approve`, `GET /audit`.
 
 Admin actions require admin-realm MFA and Cloudflare Access, and they are audited with `actor_type=ADMIN`. **No admin endpoint can read share ciphertext keys, or act as a partner user** (PRIN-07).
+
+**Implemented in M2 (2026-10-05):**
+- **Tokens.** ES256 JWTs from the admin IdP, verified against `TJ_ADMIN_JWKS` with `aud=admin` and the configured issuer. `amr` must contain `mfa`, the lifetime is at most 1 h, and an unknown `kid` is rejected. If the surface is not configured it returns 503 (fail closed).
+- **Roles** (token `roles` claim):
+  - `PARTNER_REVIEWER`: review, request info, approve, reject, reopen, activate, verifications, evidence, training attestation.
+  - `PARTNER_COMPLIANCE`: everything the reviewer can do, plus suspend, reinstate, terminate and agreement templates.
+  - `PARTNER_FINANCE`: tiers and tier assignment.
+  - Unknown roles grant nothing.
+- **Database.** The surface uses the `admin_partner_app` role. That role has an `admin_read` RLS policy, valid only when `app.surface = 'admin'`, on organisations, applications, verifications, agreements, bank accounts (public columns only), users, role assignments and files. Writes still set `app.org_id`, so the tenant policy applies.
+- **Isolation (PRIN-07).** The admin role has no grants on `partner_user_keys`, `partner_key_pairings` or `partner_key_challenges`. An import-linter contract keeps admin code from importing the keys module, and a route-inventory test checks the admin process.
+- **Deferred.** `PUT /{id}/commission-plan` arrives with commission plans (T-119); until then approval checks verifications, agreements and the tier. Template creation (`POST /agreement-templates`) creates a DRAFT; `POST /agreement-templates/{id}/publish` publishes it.
 
 ---
 

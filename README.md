@@ -44,6 +44,8 @@ flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhos
 
 The design-system gallery is at `/dev/gallery` in debug builds.
 
+To try partner onboarding locally, open `http://localhost:8080/apply` and submit an application. The dev stack writes every email to `backend/.devdb/mail/` (one file per message). Open the invitation link from that file, set a password, sign in and set up the authenticator app. Then complete the onboarding wizard. Reviewer actions (review, approve, activate) are on the admin API, which needs an admin IdP token. Uploading proof documents needs object storage (MinIO or S3), so in the Docker-less dev stack the upload button says storage is unavailable. Device keys need a current Chrome, Edge, Firefox or Safari.
+
 **With Docker:** `docker compose up -d` starts postgres, pgbouncer, redis, rabbitmq, minio, mailpit, clamav and toxiproxy (not yet exercised; see tasks.md §1.4).
 
 **Tests:** `cd backend && pytest` (starts a throwaway PostgreSQL automatically) and `cd frontend && flutter test`.

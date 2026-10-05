@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-05. Backend: 215 tests pass. Frontend: 39 tests pass. Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Nothing is committed to git yet.
+Last updated 2026-10-05 (M2). Backend: 492 tests pass (91.8% coverage), including the authorisation matrix over every partner route. Frontend: 56 tests pass; the web build compiles. Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0 and M1 are committed (`eee7e83`); M2 is not committed yet.
 
 **M0: foundation**
 
@@ -154,6 +154,27 @@ Last updated 2026-10-05. Backend: 215 tests pass. Frontend: 39 tests pass. Terra
 | T-046 | Done | Cross-role scope leakage blocked and tested. |
 | T-049 | Done | Grant cases 6–7 pending M4. |
 | T-070 | Partly done | Schema only. |
+
+**M2: organisation, onboarding, team, keys**
+
+| Task | Status | Notes |
+|---|---|---|
+| T-050 | Done | `POST /public/partner-applications`. Always returns the same 202 (duplicate emails get an "account exists" email). Rate limits per IP and per email fail closed. Turnstile behind the `BotVerifier` port: a stub in dev/ci, and 503 if unconfigured when deployed. |
+| T-051 | Done | Sections API with save-as-draft. PAN, GSTIN (Luhn mod 36 plus PAN match), CIN/LLPIN, E.164, IFSC and PIN validators. Requirements per partner type live in `app/modules/onboarding/requirements.v1.json` (JSON, not YAML). |
+| T-052 | Done | Verifications state machine; `KycProvider` port. The fake provider runs in dev/ci; when deployed, `ManualReviewKyc` never auto-verifies. Worker with an idempotency key. An outage leaves the check PENDING. A changed value resets the verification to PENDING (REQ-ORG-006). |
+| T-053 | Done | Evidence presign, scan and link; download by Owner/Admin and the admin API only; 404 across organisations. The Docker-less dev stack has no object storage, so uploads need MinIO or S3. |
+| T-054 | Done | Versioned templates with a DB-checked SHA-256. Acceptance echoes the hash of the text shown and needs step-up. A re-acceptance version gates ACTIVE/SUSPENDED orgs in the PDP. Seeded texts are placeholders pending legal review (Q-05). |
+| T-055 | Done | Transition table (parametrised test over every status × action × actor). A lint test stops anything else writing `status`. Partners can only submit. |
+| T-056 | Done (deviation) | Admin API with admin-IdP JWT verification, three admin roles, a cross-org read policy for `admin_partner_app`, an import contract and a route inventory (PRIN-07). **Pending:** the commission plan for approval (T-119), and an admin UI (none is specified for P1). |
+| T-057 | Done | Versioned tiers with a JSON Schema for entitlements. Limits are enforced for team size and branches; referral links come with T-115. |
+| T-058 | Done | Account number encrypted, and its column is unreadable by the API DB roles. Only last4 is returned. Step-up, Owner email and a penny drop via the KYC port. |
+| T-059 | Done | Organisation GET/PATCH with If-Match; branches and teams with ETags; archiving is blocked while families are assigned; membership bumps `authz_version`. Branch and team lists need `org.read` (deviation: readable by everyone in the org, for assignment UIs). |
+| T-060 | Done | Idempotent invitation (Idempotency-Key) with a tier limit; role assignment with no escalation, the scope rule, org-wide-only Owner/Admin, and at least one Owner; step-up; disabling a user ends their sessions. |
+| T-061 | Done | Onboarding wizard (sections, proof documents, agreements, review and submit; reviewer questions). Public apply, accept-invitation, forgot-password and reset-password screens. The app now uses path URLs: emailed tokens stay in the URL fragment and are cleared from the address bar. **Pending:** E2E test (T-134). |
+| T-062 | Done | Team (invite, roles, enable/disable, approve device), Roles and Branches screens; empty, error and denied states. Golden tests are deferred (font rendering). |
+| T-065 | Done | Key schema, challenge, registration with proof of possession (Ed25519 or ECDSA P-256 over RFC 8785 JCS with a `purpose` field), cross-sign, admin attestation, refusal of private material (fuzz cases), never deleted. |
+| T-066 | Partly done | Done: hand-written `web/js/tj-keys.js` (non-extractable WebCrypto keys in IndexedDB, X25519/Ed25519 with a P-256 fallback, signing, fingerprints). Dart JCS shares vectors with the backend. A Node check confirms that browser signatures verify on the server (CI step). **Pending (M4):** the vendored `@hpke` bundle, the crypto worker, `PlaintextVault`, and RFC 9180 vectors in Playwright. |
+| T-067 | Done | Revocation (step-up), first-device setup, pairing-code cross-signing with locally computed fingerprints, pending-attestation view. Settings › Device keys. |
 
 ---
 

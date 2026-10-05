@@ -110,6 +110,9 @@ class AuthController extends Notifier<AuthState> {
   /// The user confirmed they saved their recovery codes.
   Future<void> finishEnrolment() => _loadMe();
 
+  /// Re-reads `/me`, e.g. after the organisation's status changed.
+  Future<void> reloadMe() => _loadMe();
+
   Future<void> logout({String? reason}) async {
     await _api.logout();
     state = SignedOut(reason: reason);

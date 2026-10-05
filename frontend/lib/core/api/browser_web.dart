@@ -19,3 +19,20 @@ String? readCookie(String name) {
   }
   return null;
 }
+
+/// The URL fragment without '#', e.g. `token=...` from an emailed link.
+String? urlFragment() {
+  final hash = web.window.location.hash;
+  return hash.isEmpty ? null : hash.substring(1);
+}
+
+/// Removes the fragment from the address bar, so a one-time token does not
+/// linger in history or screenshots.
+void clearUrlFragment() {
+  final location = web.window.location;
+  web.window.history.replaceState(
+    null,
+    '',
+    '${location.pathname}${location.search}',
+  );
+}

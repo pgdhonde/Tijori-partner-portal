@@ -30,6 +30,8 @@ class AuthContext:
     step_up_at: datetime | None
     risk_score: int
     meta: RequestMeta = field(default_factory=RequestMeta)
+    # A published agreement version requiring re-acceptance has not been accepted (T-054).
+    agreement_required: bool = False
 
     @property
     def rls(self) -> RlsContext:

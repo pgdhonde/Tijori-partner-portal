@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.verification.requested v1",
+  "description": "A verification needs a provider check (new or changed value). Consumer: KYC worker (T-052).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verification_id",
+    "type"
+  ],
+  "properties": {
+    "verification_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "enum": [
+        "PAN",
+        "GSTIN",
+        "CIN_LLPIN",
+        "PROFESSIONAL_REGISTRATION",
+        "BANK_ACCOUNT"
+      ]
+    }
+  }
+}

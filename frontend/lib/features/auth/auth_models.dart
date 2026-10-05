@@ -14,6 +14,7 @@ class Me {
     required this.sessionId,
     required this.idleTimeout,
     required this.enrolmentRequired,
+    this.deviceId,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) {
@@ -35,6 +36,7 @@ class Me {
       sessionId: session['id'] as String,
       idleTimeout: Duration(seconds: session['idle_timeout_s'] as int),
       enrolmentRequired: session['mfa_enrolment_required'] as bool,
+      deviceId: session['device_id'] as String?,
     );
   }
 
@@ -48,6 +50,9 @@ class Me {
   final String sessionId;
   final Duration idleTimeout;
   final bool enrolmentRequired;
+
+  /// The signed-in browser; device keys are registered against it.
+  final String? deviceId;
 
   bool can(String capability) => capabilities.contains(capability);
 }

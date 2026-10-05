@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.agreement.accepted v1",
+  "description": "An organisation accepted an agreement version. Consumers: notifications, admin review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "agreement_id",
+    "template_id",
+    "kind",
+    "version",
+    "accepted_by"
+  ],
+  "properties": {
+    "agreement_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "template_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "enum": [
+        "PARTNER_AGREEMENT",
+        "DPA",
+        "CODE_OF_CONDUCT"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "accepted_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

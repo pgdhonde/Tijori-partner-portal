@@ -50,6 +50,7 @@ void main() {
     String path, {
     Map<String, Object?>? body,
     Map<String, String>? headers,
+    int status = 200,
   }) async {
     final request = http.Request(
       method,
@@ -59,15 +60,20 @@ void main() {
     final response = await http.Response.fromStream(
       await api.client.send(request),
     );
-    expect(response.statusCode, 200, reason: '$method $path');
+    expect(response.statusCode, status, reason: '$method $path');
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  void conforms(String method, String path, Map<String, dynamic> body) {
+  void conforms(
+    String method,
+    String path,
+    Map<String, dynamic> body, {
+    int status = 200,
+  }) {
     final result = responseSchema(
       method,
       '/api/v1/partner$path',
-      200,
+      status,
     ).validate(body);
     expect(result.isValid, isTrue, reason: '$method $path: ${result.errors}');
   }
@@ -149,6 +155,57 @@ void main() {
         headers: auth,
         body: {'factor_id': 'mfa_01', 'code': '123456'},
       ),
+    );
+  });
+
+  test('M2 onboarding and agreement responses match their schemas', () async {
+    final api = FakePartnerApi(orgStatus: 'DRAFT', owner: true);
+    conforms(
+      'GET',
+      '/onboarding',
+      await call(api, 'GET', '/onboarding', headers: auth),
+    );
+    conforms(
+      'PATCH',
+      '/onboarding/sections/{section}',
+      await call(
+        api,
+        'PATCH',
+        '/onboarding/sections/organisation',
+        headers: auth,
+        body: {'pan': 'ABCPE1234F'},
+      ),
+    );
+    conforms(
+      'GET',
+      '/agreements',
+      await call(api, 'GET', '/agreements', headers: auth),
+    );
+  });
+
+  test('M2 team, roles, structure and keys responses match', () async {
+    final api = FakePartnerApi(owner: true)..addMember('Ravi', 'r@f.in');
+    for (final path in [
+      '/team',
+      '/roles',
+      '/organisation/branches',
+      '/organisation/teams',
+      '/keys',
+    ]) {
+      conforms('GET', path, await call(api, 'GET', path, headers: auth));
+    }
+    conforms(
+      'POST',
+      '/team/invitations',
+      await call(
+        api,
+        'POST',
+        '/team/invitations',
+        headers: auth,
+        status: 201,
+        body: {'email': 'n@f.in', 'full_name': 'Neha', 'roles': <Object>[]},
+      ),
+      status: 201,
     );
   });
 

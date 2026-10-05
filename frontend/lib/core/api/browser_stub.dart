@@ -4,3 +4,7 @@ import 'package:http/http.dart' as http;
 http.Client createHttpClient() => http.Client();
 
 String? readCookie(String name) => null;
+
+String? urlFragment() => null;
+
+void clearUrlFragment() {}

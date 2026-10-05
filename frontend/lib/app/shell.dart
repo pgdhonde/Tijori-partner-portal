@@ -6,6 +6,7 @@ import 'package:tijori_partner/design_system/components/tj_nav.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_models.dart';
+import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
 
 /// Phase 1 navigation (design §19.3). Later-phase items stay hidden until
 /// they are delivered (REQ-UX-001).
@@ -55,6 +56,20 @@ const List<TjNavGroup> phaseOneNavGroups = [
   ]),
 ];
 
+/// Navigation while the organisation is still onboarding (design §7.6).
+const List<TjNavGroup> onboardingNavGroups = [
+  TjNavGroup(null, [
+    TjNavItem('Onboarding', '/onboarding', Icons.fact_check_outlined),
+  ]),
+  TjNavGroup('Organisation', [
+    TjNavItem('Team', '/org/team', Icons.badge_outlined),
+    TjNavItem('Agreements', '/compliance/agreements', Icons.gavel_outlined),
+  ]),
+  TjNavGroup(null, [
+    TjNavItem('Settings', '/settings', Icons.settings_outlined),
+  ]),
+];
+
 /// Every phase-1 destination, flattened (routing and tests).
 final List<TjNavItem> phaseOneNavigation = [
   for (final g in phaseOneNavGroups) ...g.items,
@@ -78,7 +93,9 @@ class AppShell extends ConsumerWidget {
         reason: 'You were signed out after a period of inactivity.',
       ),
       child: TjNavigation(
-        groups: phaseOneNavGroups,
+        groups: me != null && onboardingStatuses.contains(me.organisationStatus)
+            ? onboardingNavGroups
+            : phaseOneNavGroups,
         location: location,
         onNavigate: (path) => context.go(path),
         header: me == null

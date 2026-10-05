@@ -4,11 +4,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tijori_partner/app/shell.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
+import 'package:tijori_partner/features/auth/email_link_screens.dart';
 import 'package:tijori_partner/features/auth/enrol_screen.dart';
 import 'package:tijori_partner/features/auth/login_screen.dart';
 import 'package:tijori_partner/features/auth/mfa_screen.dart';
 import 'package:tijori_partner/features/dev/gallery_screen.dart';
+import 'package:tijori_partner/features/onboarding/agreements_view.dart';
+import 'package:tijori_partner/features/onboarding/apply_screen.dart';
+import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
+import 'package:tijori_partner/features/onboarding/onboarding_screen.dart';
+import 'package:tijori_partner/features/organisation/structure_screens.dart';
+import 'package:tijori_partner/features/organisation/team_screen.dart';
 import 'package:tijori_partner/features/settings/security_screen.dart';
+
+/// Reachable without a session: the application form and emailed links.
+const publicPaths = {
+  '/apply',
+  '/accept-invitation',
+  '/forgot-password',
+  '/reset-password',
+};
+
+/// What an organisation that is still onboarding may open (design §7.6).
+const onboardingPaths = {
+  '/onboarding',
+  '/org/team',
+  '/compliance/agreements',
+  '/settings',
+};
+
+/// Screens built so far; other navigation items show a placeholder.
+final Map<String, Widget Function()> builtScreens = {
+  '/onboarding': OnboardingScreen.new,
+  '/org/team': TeamScreen.new,
+  '/org/roles': RolesScreen.new,
+  '/org/branches': BranchesScreen.new,
+  '/compliance/agreements': AgreementsPage.new,
+  '/settings': SecurityScreen.new,
+};
 
 /// Routes and auth redirects.
 ///
@@ -37,11 +70,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         SignedIn() => null,
       };
       if (kDebugMode && at == '/dev/gallery') return null; // dev-only tool
+      if (publicPaths.contains(at) && auth is! AuthRestoring) return null;
       if (target != null) return at == target ? null : target;
       // Signed in: keep users out of the sign-in pages.
-      return at.startsWith('/sign-in') || at == '/starting'
-          ? '/dashboard'
-          : null;
+      final onboarding =
+          auth is SignedIn &&
+          onboardingStatuses.contains(auth.me.organisationStatus);
+      if (at.startsWith('/sign-in') || at == '/starting') {
+        return onboarding ? '/onboarding' : '/dashboard';
+      }
+      if (onboarding && !onboardingPaths.contains(at)) return '/onboarding';
+      return null;
     },
     routes: [
       GoRoute(
@@ -55,20 +94,34 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/sign-in', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/sign-in/verify', builder: (_, _) => const MfaScreen()),
       GoRoute(path: '/sign-in/setup', builder: (_, _) => const EnrolScreen()),
+      GoRoute(path: '/apply', builder: (_, _) => const ApplyScreen()),
+      GoRoute(
+        path: '/accept-invitation',
+        builder: (_, _) => const AcceptInvitationScreen(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, _) => const ResetPasswordScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
         routes: [
           GoRoute(
-            path: '/settings',
-            builder: (_, _) => const SecurityScreen(),
+            path: '/onboarding',
+            builder: (_, _) => const OnboardingScreen(),
           ),
           for (final item in phaseOneNavigation)
-            if (item.path != '/settings')
-              GoRoute(
-                path: item.path,
-                builder: (context, state) => PlaceholderPage(item: item),
-              ),
+            GoRoute(
+              path: item.path,
+              builder: (context, state) =>
+                  builtScreens[item.path]?.call() ??
+                  PlaceholderPage(item: item),
+            ),
         ],
       ),
     ],

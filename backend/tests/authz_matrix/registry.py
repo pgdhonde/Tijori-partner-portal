@@ -42,4 +42,61 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "/api/v1/partner/auth/sessions"): Spec("session"),
     ("DELETE", "/api/v1/partner/auth/sessions/{session_id}"): Spec("session", path_param="session_id"),
     ("GET", "/api/v1/partner/me"): Spec("session", allow_enrolment=True),
+    # ---------------------------------------------------------------- M2: onboarding (T-050-T-055)
+    ("POST", "/api/v1/public/partner-applications"): Spec("public"),
+    ("GET", "/api/v1/partner/onboarding"): Spec("capability", capability="org.read"),
+    ("PATCH", "/api/v1/partner/onboarding/sections/{section}"): Spec("capability", capability="org.update"),
+    ("POST", "/api/v1/partner/onboarding/submit"): Spec("capability", capability="org.update"),
+    ("POST", "/api/v1/partner/onboarding/evidence/uploads"): Spec("capability", capability="org.update"),
+    ("POST", "/api/v1/partner/onboarding/evidence/{file_id}/complete"): Spec(
+        "capability", capability="org.update"
+    ),
+    ("GET", "/api/v1/partner/onboarding/evidence/{file_id}/download"): Spec(
+        "capability", capability="org.update"
+    ),
+    ("GET", "/api/v1/partner/agreements"): Spec("capability", capability="org.read"),
+    ("POST", "/api/v1/partner/agreements/{template_id}/accept"): Spec(
+        "capability", capability="org.agreement.accept"
+    ),
+    # ---------------------------------------------------------------- M2: organisation (T-058, T-059)
+    ("GET", "/api/v1/partner/organisation"): Spec("capability", capability="org.read"),
+    ("PATCH", "/api/v1/partner/organisation"): Spec("capability", capability="org.update"),
+    ("GET", "/api/v1/partner/organisation/bank-account"): Spec("capability", capability="payout.read"),
+    ("PUT", "/api/v1/partner/organisation/bank-account"): Spec("capability", capability="org.bank.manage"),
+    ("GET", "/api/v1/partner/organisation/branches"): Spec("capability", capability="org.read"),
+    ("POST", "/api/v1/partner/organisation/branches"): Spec("capability", capability="branch.manage"),
+    ("PATCH", "/api/v1/partner/organisation/branches/{branch_id}"): Spec(
+        "capability", capability="branch.manage"
+    ),
+    ("GET", "/api/v1/partner/organisation/teams"): Spec("capability", capability="org.read"),
+    ("POST", "/api/v1/partner/organisation/teams"): Spec("capability", capability="team.manage"),
+    ("PATCH", "/api/v1/partner/organisation/teams/{team_id}"): Spec("capability", capability="team.manage"),
+    ("GET", "/api/v1/partner/organisation/teams/{team_id}/members"): Spec(
+        "capability", capability="org.read"
+    ),
+    ("POST", "/api/v1/partner/organisation/teams/{team_id}/members"): Spec(
+        "capability", capability="team.manage"
+    ),
+    ("DELETE", "/api/v1/partner/organisation/teams/{team_id}/members/{user_id}"): Spec(
+        "capability", capability="team.manage"
+    ),
+    # ---------------------------------------------------------------- M2: team (T-060)
+    ("GET", "/api/v1/partner/team"): Spec("capability", capability="user.read"),
+    ("POST", "/api/v1/partner/team/invitations"): Spec("capability", capability="user.invite"),
+    ("PATCH", "/api/v1/partner/team/{user_id}"): Spec("capability", capability="user.update"),
+    ("PUT", "/api/v1/partner/team/{user_id}/roles"): Spec("capability", capability="role.assign"),
+    ("GET", "/api/v1/partner/roles"): Spec("capability", capability="user.read"),
+    # ---------------------------------------------------------------- M2: device keys (T-065, T-067)
+    ("POST", "/api/v1/partner/keys/challenge"): Spec("session"),
+    ("GET", "/api/v1/partner/keys"): Spec("session"),
+    ("POST", "/api/v1/partner/keys"): Spec("session"),
+    ("POST", "/api/v1/partner/keys/{key_id}/revoke"): Spec("session"),
+    ("POST", "/api/v1/partner/keys/pairings"): Spec("session"),
+    ("GET", "/api/v1/partner/keys/pairings/lookup"): Spec("session"),
+    ("POST", "/api/v1/partner/keys/pairings/{pairing_id}/endorse"): Spec("session"),
+    ("GET", "/api/v1/partner/keys/pairings/{pairing_id}"): Spec("session"),
+    ("GET", "/api/v1/partner/team/{user_id}/keys"): Spec("capability", capability="user.read"),
+    ("POST", "/api/v1/partner/team/{user_id}/keys/{key_id}/attest"): Spec(
+        "capability", capability="key.attest"
+    ),
 }

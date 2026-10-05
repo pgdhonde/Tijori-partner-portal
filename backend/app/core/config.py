@@ -113,6 +113,12 @@ class Settings(BaseSettings):
     step_up_max_age_s: int = Field(default=300, ge=60, le=900)
     mfa_challenge_ttl_s: int = Field(default=300, ge=60, le=900)
     totp_issuer: str = "Tijori Partner"
+    # ------------------------------------------------------------ public forms and admin surface (M2)
+    turnstile_secret: SecretStr | None = None  # Cloudflare Turnstile; dev/ci use a stub verifier
+    # Admin IdP (T-056): JWKS JSON with the admin token signing keys, and the issuer they carry.
+    admin_jwks: str | None = None
+    admin_token_issuer: str = "https://admin-idp.tijori.ai"  # noqa: S105 - an issuer URL
+
     webauthn_rp_id: str = "localhost"
     webauthn_origin: str = "http://localhost:8080"
     public_base_url: str = "http://localhost:8080"

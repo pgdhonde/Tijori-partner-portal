@@ -274,5 +274,6 @@ async def me(request: Request, ctx: AuthContext = session(allow_enrolment=True))
             idle_timeout_s=idle_timeout,
             mfa_enrolment_required=ctx.mfa_enrolment_only,
             step_up_valid_until=step_until,
+            device_id=encode_id(Prefix.DEVICE, ctx.device_id) if ctx.device_id else None,
         ),
     )

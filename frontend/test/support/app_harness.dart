@@ -10,13 +10,19 @@ import 'fake_api.dart';
 Future<FakePartnerApi> pumpApp(
   WidgetTester tester, {
   bool hasMfa = true,
+  String orgStatus = 'ACTIVE',
+  bool owner = false,
 }) async {
   // Tall enough that the whole grouped sidebar is laid out (it scrolls in
   // real use; the lazy list would not build off-screen items in a test).
   tester.view.physicalSize = const Size(1440, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = FakePartnerApi(hasMfa: hasMfa);
+  final api = FakePartnerApi(
+    hasMfa: hasMfa,
+    orgStatus: orgStatus,
+    owner: owner,
+  );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -48,10 +54,15 @@ Future<void> signIn(WidgetTester tester, {String password = 'x'}) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> signedIn(WidgetTester tester) async {
-  await pumpApp(tester);
+Future<FakePartnerApi> signedIn(
+  WidgetTester tester, {
+  String orgStatus = 'ACTIVE',
+  bool owner = false,
+}) async {
+  final api = await pumpApp(tester, orgStatus: orgStatus, owner: owner);
   await signIn(tester);
   await tester.enterText(find.byType(TextField), FakePartnerApi.totp);
   await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
   await tester.pumpAndSettle();
+  return api;
 }

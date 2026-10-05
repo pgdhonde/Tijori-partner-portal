@@ -17,20 +17,33 @@ from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 
 from app.audit.writer import AuditWriter
+from app.authz.admin_context import AdminAuthenticator
 from app.authz.guards import assert_routes_guarded
 from app.authz.pdp import PolicyDecisionPoint
 from app.core.app_factory import create_app
 from app.core.config import Environment, Settings, Surface
+from app.core.consumer import Consumer
 from app.core.db import Database
 from app.core.idempotency import IdempotencyGuard
 from app.core.kms import AwsKmsEnvelopeCipher, BlindIndex, FieldCipher, LocalAesGcmCipher
 from app.core.rate_limit import RateLimiter
+from app.core.storage import MemoryObjectStore, ObjectStore, S3ObjectStore
 from app.core.telemetry import configure_telemetry, instrument_app
+from app.modules.files.service import FileService
 from app.modules.identity import mfa
 from app.modules.identity.passwords import PasswordService
 from app.modules.identity.service import IdentityService
 from app.modules.identity.tokens import JwtKeys
+from app.modules.keys.service import KeyService
+from app.modules.onboarding.profile import ProfileCrypto
+from app.modules.onboarding.service import OnboardingService
+from app.modules.onboarding.verifications import KycWorker
+from app.modules.organisations.admin_service import AdminOrgService
+from app.modules.team.service import TeamService
+from app.ports.antivirus import Antivirus, ClamdAntivirus, FakeAntivirus
+from app.ports.bot import BotVerifier, DevBotVerifier, TurnstileVerifier
 from app.ports.email import EmailSender
+from app.ports.kyc import KycProvider
 
 
 @dataclass
@@ -48,6 +61,15 @@ class Services:
     identity: IdentityService
     pdp: PolicyDecisionPoint
     idempotency: IdempotencyGuard
+    store: ObjectStore
+    antivirus: Antivirus
+    files: FileService
+    kyc: KycProvider
+    onboarding: OnboardingService
+    team: TeamService
+    keys: KeyService
+    admin_orgs: AdminOrgService
+    admin_auth: AdminAuthenticator | None = None
     extras: dict[str, object] = field(default_factory=dict)
 
     async def aclose(self) -> None:
@@ -73,12 +95,71 @@ def _key_bytes(value: object | None, *, name: str, dev_fallback: bool) -> bytes:
     raise ValueError(f"{name} is required")
 
 
+def _cipher(settings: Settings, *, local: bool) -> FieldCipher:
+    if settings.kms_key_id:
+        return AwsKmsEnvelopeCipher(settings.kms_key_id)
+    if not local:
+        raise ValueError("kms_key_id is required outside dev/ci")
+    return LocalAesGcmCipher(
+        {"local-1": _key_bytes(settings.local_data_key, name="local_data_key", dev_fallback=True)},
+        "local-1",
+    )
+
+
+def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
+    """Event consumers that need keys or adapters (run by app.entrypoints.worker as partner_worker)."""
+    local = settings.env in (Environment.DEV, Environment.CI)
+    cipher = _cipher(settings, local=local)
+    blind_index = BlindIndex(_key_bytes(settings.blind_index_key, name="blind_index_key", dev_fallback=local))
+    store, antivirus, kyc, _ = _adapters(settings, local=local, store=None, kyc=None)
+    audit = AuditWriter(cipher, db)
+    return [
+        KycWorker(kyc, ProfileCrypto(cipher, blind_index), cipher, audit).consumer(),
+        FileService(store, antivirus, audit).scanner_consumer(),
+    ]
+
+
+def _adapters(
+    settings: Settings, *, local: bool, store: ObjectStore | None, kyc: KycProvider | None
+) -> tuple[ObjectStore, Antivirus, KycProvider, BotVerifier | None]:
+    """Infrastructure adapters. Fakes are allowed only in dev/ci; deployed envs get real ones."""
+    if store is None:
+        if settings.s3_endpoint_url or not local:
+            store = S3ObjectStore(
+                prefix=settings.s3_bucket_prefix,
+                region=settings.s3_region,
+                endpoint_url=settings.s3_endpoint_url,
+            )
+        else:
+            store = MemoryObjectStore(settings.s3_bucket_prefix)
+    antivirus: Antivirus = (
+        FakeAntivirus() if local else ClamdAntivirus(settings.clamav_host, settings.clamav_port)
+    )
+    if kyc is None:
+        if local:
+            from app.adapters.fake_kyc import FakeKyc  # noqa: PLC0415
+
+            kyc = FakeKyc()
+        else:
+            from app.adapters.manual_kyc import ManualReviewKyc  # noqa: PLC0415
+
+            kyc = ManualReviewKyc()  # never auto-verifies until a provider is contracted
+    # None (deployed without a Turnstile secret): public applications fail closed with 503.
+    turnstile = _secret(settings.turnstile_secret)
+    bot: BotVerifier | None = (
+        TurnstileVerifier(turnstile) if turnstile else DevBotVerifier() if local else None
+    )
+    return store, antivirus, kyc, bot
+
+
 def build_services(
     settings: Settings,
     *,
     db: Database | None = None,
     redis: Redis | None = None,
     email: EmailSender | None = None,
+    store: ObjectStore | None = None,
+    kyc: KycProvider | None = None,
 ) -> Services:
     local = settings.env in (Environment.DEV, Environment.CI)
     database_url = _secret(settings.database_url)
@@ -91,16 +172,7 @@ def build_services(
             _secret(settings.redis_url) or "", socket_timeout=0.5, socket_connect_timeout=0.5
         )
 
-    cipher: FieldCipher
-    if settings.kms_key_id:
-        cipher = AwsKmsEnvelopeCipher(settings.kms_key_id)
-    else:
-        if not local:
-            raise ValueError("kms_key_id is required outside dev/ci")
-        cipher = LocalAesGcmCipher(
-            {"local-1": _key_bytes(settings.local_data_key, name="local_data_key", dev_fallback=True)},
-            "local-1",
-        )
+    cipher = _cipher(settings, local=local)
     jwt_json = _secret(settings.jwt_signing_keys)
     if jwt_json:
         jwt_keys = JwtKeys.from_json(jwt_json)
@@ -141,22 +213,52 @@ def build_services(
         email=email,
         recovery=recovery,
     )
+    blind_index = BlindIndex(_key_bytes(settings.blind_index_key, name="blind_index_key", dev_fallback=local))
+    pdp = PolicyDecisionPoint(db, redis, step_up_max_age_s=settings.step_up_max_age_s)
+    store, antivirus, kyc, bot = _adapters(settings, local=local, store=store, kyc=kyc)
+    files = FileService(store, antivirus, audit)
+    onboarding = OnboardingService(
+        settings=settings,
+        db=db,
+        audit=audit,
+        limiter=limiter,
+        email=email,
+        identity=identity,
+        pdp=pdp,
+        bot=bot,
+        crypto=ProfileCrypto(cipher, blind_index),
+        files=files,
+    )
+    admin_auth = (
+        AdminAuthenticator.from_json(
+            settings.admin_jwks, issuer=settings.admin_token_issuer, audience=settings.admin_token_audience
+        )
+        if settings.admin_jwks
+        else None
+    )
     return Services(
         settings=settings,
         db=db,
         redis=redis,
         cipher=cipher,
-        blind_index=BlindIndex(
-            _key_bytes(settings.blind_index_key, name="blind_index_key", dev_fallback=local)
-        ),
+        blind_index=blind_index,
         audit=audit,
         limiter=limiter,
         email=email,
         passwords=passwords,
         jwt=jwt_keys,
         identity=identity,
-        pdp=PolicyDecisionPoint(db, redis, step_up_max_age_s=settings.step_up_max_age_s),
+        pdp=pdp,
         idempotency=IdempotencyGuard(cipher),
+        store=store,
+        antivirus=antivirus,
+        files=files,
+        kyc=kyc,
+        onboarding=onboarding,
+        team=TeamService(audit=audit, identity=identity, pdp=pdp),
+        keys=KeyService(audit),
+        admin_orgs=AdminOrgService(db, audit, email),
+        admin_auth=admin_auth,
     )
 
 

@@ -33,6 +33,8 @@ dependencies:
     sdk: flutter
 
   flutter_riverpod: ^3.4.3
+  flutter_web_plugins:
+    sdk: flutter
   go_router: ^18.0.2
   http: ^1.6.0
   web: ^1.1.1

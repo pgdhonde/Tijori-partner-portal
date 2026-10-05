@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.user.status_changed v1",
+  "description": "A team member was disabled or re-enabled. Consumers: revocation orchestrator, notifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "user_id",
+    "from_status",
+    "to_status",
+    "changed_by"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from_status": {
+      "enum": [
+        "INVITED",
+        "ACTIVE",
+        "LOCKED",
+        "DISABLED",
+        "OFFBOARDED"
+      ]
+    },
+    "to_status": {
+      "enum": [
+        "INVITED",
+        "ACTIVE",
+        "LOCKED",
+        "DISABLED",
+        "OFFBOARDED"
+      ]
+    },
+    "changed_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

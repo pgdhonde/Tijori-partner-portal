@@ -5,6 +5,7 @@ import 'package:tijori_partner/design_system/tokens.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_models.dart';
 import 'package:tijori_partner/features/auth/auth_scaffold.dart';
+import 'package:tijori_partner/features/devices/devices_card.dart';
 
 /// Settings › Security: active sessions with revoke (REQ-AUTH-015).
 class SecurityScreen extends ConsumerStatefulWidget {
@@ -36,49 +37,48 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    final auth = ref.watch(authControllerProvider);
+    return ListView(
       padding: const EdgeInsets.all(32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Security', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(
-            'Devices currently signed in to your account. If you do not '
-            'recognise one, sign it out and change your password.',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: TjColors.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (_error != null) ErrorBanner(errorMessage(_error!)),
-          Expanded(
-            child: FutureBuilder<List<SessionInfo>>(
-              future: _sessions,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return ErrorBanner(errorMessage(snapshot.error!));
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final sessions = snapshot.data!;
-                if (sessions.isEmpty) {
-                  return const Text('No active sessions.');
-                }
-                return ListView.separated(
-                  itemCount: sessions.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, i) => _SessionTile(
-                    session: sessions[i],
-                    onRevoke: () => _revoke(sessions[i]),
+      children: [
+        Text('Security', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(
+          'Devices currently signed in to your account. If you do not '
+          'recognise one, sign it out and change your password.',
+          style: theme.textTheme.bodyLarge?.copyWith(color: TjColors.inkMuted),
+        ),
+        const SizedBox(height: 24),
+        if (_error != null) ErrorBanner(errorMessage(_error!)),
+        FutureBuilder<List<SessionInfo>>(
+          future: _sessions,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ErrorBanner(errorMessage(snapshot.error!));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final sessions = snapshot.data!;
+            if (sessions.isEmpty) return const Text('No active sessions.');
+            return Column(
+              children: [
+                for (final (i, session) in sessions.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _SessionTile(
+                    session: session,
+                    onRevoke: () => _revoke(session),
                   ),
-                );
-              },
-            ),
-          ),
+                ],
+              ],
+            );
+          },
+        ),
+        if (auth is SignedIn) ...[
+          const SizedBox(height: 32),
+          DevicesCard(me: auth.me),
         ],
-      ),
+      ],
     );
   }
 }

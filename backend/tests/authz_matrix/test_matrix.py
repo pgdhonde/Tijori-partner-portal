@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import text
 
 from app.authz.capabilities import Capability
-from app.authz.guards import _api_routes, _guards, authorize
+from app.authz.guards import GUARD_ATTR, _api_routes, _guards, authorize
 from app.authz.pdp import Principal
 from app.authz.visibility import get_visible_link
 from app.bootstrap import Services, build_app
@@ -167,3 +167,72 @@ async def test_capability_matrix(probe_client: Any, services: Services) -> None:
     real = ext(mine)
     for tampered in ("lnk_garbage", "fam_" + real[4:], real[:-1] + ("0" if real[-1] != "0" else "1")):
         assert (await get(advisor, tampered)).status_code == 404, tampered
+
+
+# ---------------------------------------------------------------- every real capability route (M2+)
+
+CAPABILITY_ROUTES = sorted(k for k, v in MATRIX.items() if v.kind == "capability")
+_PATH_PREFIXES = {
+    "{file_id}": Prefix.FILE,
+    "{template_id}": Prefix.AGREEMENT_TEMPLATE,
+    "{branch_id}": Prefix.BRANCH,
+    "{team_id}": Prefix.TEAM,
+    "{user_id}": Prefix.USER,
+    "{key_id}": Prefix.KEY,
+}
+
+
+def _fill(path: str) -> str:
+    for param, prefix in _PATH_PREFIXES.items():
+        path = path.replace(param, encode_id(prefix, uuid.uuid4()))
+    return path.replace("{section}", "organisation")
+
+
+def test_capability_specs_name_the_real_guard() -> None:
+    """The registry documents each route's capability; it must be the one the guard enforces."""
+    for route in _api_routes(list(ROUTERS)):
+        for method in route.methods or ():
+            spec = MATRIX[(method, API_PREFIX + route.path)]
+            if spec.kind != "capability":
+                continue
+            guard = next(d.call for d in route.dependant.dependencies if getattr(d.call, GUARD_ATTR, None))
+            assert guard.__name__ == f"authorize_{Capability(spec.capability).name.lower()}", route.path
+
+
+@pytest.mark.usefixtures("clean_db")
+async def test_every_capability_route_fails_closed(client: Any, services: Services) -> None:
+    """Cases 4, 8, 9 and session revocation for every capability route (REQ-TEST-002).
+
+    Guards run before request bodies are parsed, so no valid body is needed to prove a denial.
+    """
+    org = await create_org(services)
+    nobody = await create_user(services, org, email="noroles@a.in", roles=())
+    enrolling = await create_user(
+        services, org, email="enrol@a.in", totp=False, roles=(("PARTNER_OWNER", "ORG", None),)
+    )
+    owner = await create_user(services, org, email="owner@a.in", roles=(("PARTNER_OWNER", "ORG", None),))
+    tokens = {u.id: await _login(client, u) for u in (nobody, enrolling, owner)}
+
+    async def call(key: tuple[str, str], user: SeedUser | None) -> Any:
+        headers = {"Authorization": f"Bearer {tokens[user.id]}"} if user else {}
+        return await client.request(key[0], _fill(key[1]), headers=headers)
+
+    for key in CAPABILITY_ROUTES:
+        assert (await call(key, None)).status_code == 401, key
+        assert (await call(key, nobody)).json()["code"] == "AUTHZ_FORBIDDEN", key
+        assert (await call(key, enrolling)).json()["code"] == "AUTH_MFA_ENROLMENT_REQUIRED", key
+
+    await set_org_status(services, org, "SUSPENDED")
+    for key in CAPABILITY_ROUTES:
+        code = (await call(key, owner)).json().get("code")
+        if Capability(MATRIX[key].capability).info.compliance_allowed:
+            assert code != "ORG_NOT_ACTIVE", key
+        else:
+            assert code == "ORG_NOT_ACTIVE", key
+
+    async with services.db.transaction(RlsContext(Surface.PARTNER, org)) as s:
+        await s.execute(
+            text("UPDATE partner_sessions SET status = 'REVOKED' WHERE user_id = :u"), {"u": owner.id}
+        )
+    for key in CAPABILITY_ROUTES:
+        assert (await call(key, owner)).json()["code"] == "AUTH_SESSION_REVOKED", key

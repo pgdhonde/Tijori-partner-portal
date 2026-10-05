@@ -43,6 +43,19 @@ ONBOARDING_CAPABILITIES = frozenset(
         Capability.SUPPORT_USE,
     }
 )
+# While a re-acceptance is outstanding (T-054), the organisation can still read its profile,
+# accept the new version, see its team and use compliance features; nothing else.
+AGREEMENT_PENDING_CAPABILITIES = frozenset(
+    {
+        Capability.ORG_READ,
+        Capability.ORG_AGREEMENT_ACCEPT,
+        Capability.USER_READ,
+        Capability.SUPPORT_USE,
+        Capability.AUDIT_READ,
+        Capability.AUDIT_EXPORT,
+        Capability.ORG_TERMINATE_REQUEST,
+    }
+)
 _KNOWN_CODES = frozenset(c.value for c in Capability)
 ONBOARDING_STATUSES = frozenset(
     {"DRAFT", "SUBMITTED", "UNDER_REVIEW", "ADDITIONAL_INFO_REQUIRED", "APPROVED"}
@@ -116,6 +129,10 @@ class PolicyDecisionPoint:
                 return ErrorCode.ORG_NOT_ACTIVE
         else:  # REJECTED or anything unexpected
             return ErrorCode.ORG_NOT_ACTIVE
+        # Onboarding organisations accept agreements as part of submission instead.
+        reaccept = ctx.agreement_required and status in ("ACTIVE", "SUSPENDED")
+        if reaccept and capability not in AGREEMENT_PENDING_CAPABILITIES:
+            return ErrorCode.AGREEMENT_ACCEPTANCE_REQUIRED
         if capability not in principal.capabilities:
             return ErrorCode.AUTHZ_FORBIDDEN
         stale = ctx.step_up_at is None or utcnow() - ctx.step_up_at > self._step_up_max_age

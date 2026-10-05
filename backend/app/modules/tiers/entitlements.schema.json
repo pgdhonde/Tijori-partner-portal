@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tijori.ai/schemas/partner-tier-entitlements.v1.json",
+  "title": "Partner tier entitlements (T-057)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["max_team_users", "max_branches", "max_referral_links", "max_active_families", "features"],
+  "properties": {
+    "max_team_users": {"type": "integer", "minimum": 1, "maximum": 100000},
+    "max_branches": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "max_referral_links": {"type": "integer", "minimum": 0, "maximum": 100000},
+    "max_active_families": {"type": "integer", "minimum": 0, "maximum": 10000000},
+    "features": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 50,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$"}
+    }
+  }
+}

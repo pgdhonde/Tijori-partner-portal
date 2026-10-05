@@ -80,6 +80,9 @@ def test_settings(clean_db: PgCluster) -> object:
         argon2_time_cost=1,
         argon2_memory_kib=8,
         argon2_parallelism=1,
+        # Fixed test keys, so separately built services (partner and admin) read each other's data.
+        local_data_key="dGVzdC1vbmx5LWxvY2FsLWRhdGEta2V5LTMyLWJ5dGU=",
+        blind_index_key="dGVzdC1vbmx5LWJsaW5kLWluZGV4LWtleS0zMmJ5dGU=",
     )
 
 
@@ -108,3 +111,77 @@ async def worker_db(clean_db: PgCluster) -> AsyncIterator[Database]:
     database = Database(clean_db.sqlalchemy_url("partner_worker"), use_null_pool=True)
     yield database
     await database.dispose()
+
+
+# ---------------------------------------------------------------- M2: admin surface and event pipeline
+
+
+@pytest.fixture
+def admin_idp() -> object:
+    from tests.support.auth import AdminIdP  # noqa: PLC0415
+
+    return AdminIdP()
+
+
+@pytest.fixture
+async def admin_db(clean_db: PgCluster) -> AsyncIterator[Database]:
+    """Connects as admin_partner_app, like the deployed admin API."""
+    database = Database(clean_db.sqlalchemy_url("admin_partner_app"), use_null_pool=True)
+    yield database
+    await database.dispose()
+
+
+@pytest.fixture
+def admin_services(
+    test_settings: Any, admin_db: Database, redis: Any, email: Any, services: Any, admin_idp: Any
+) -> Any:
+    from app.bootstrap import build_services  # noqa: PLC0415
+    from tests.support.auth import ADMIN_ISSUER  # noqa: PLC0415
+
+    settings = test_settings.model_copy(
+        update={"admin_jwks": admin_idp.jwks_json(), "admin_token_issuer": ADMIN_ISSUER}
+    )
+    # Same keys and object store as the partner API, as in a real deployment.
+    return build_services(
+        settings, db=admin_db, redis=redis, email=email, store=services.store, kyc=services.kyc
+    )
+
+
+@pytest.fixture
+async def admin_client(admin_services: Any) -> AsyncIterator[Any]:
+    import httpx2  # noqa: PLC0415
+
+    from app.entrypoints.admin_partner_api import build as build_admin  # noqa: PLC0415
+
+    app = build_admin(admin_services.settings, admin_services)
+    transport = httpx2.ASGITransport(app=app, client=("198.51.100.7", 52000))
+    async with httpx2.AsyncClient(transport=transport, base_url="https://admin.tijori.ai") as http:
+        yield http
+
+
+@pytest.fixture
+async def pipeline(services: Any, worker_db: Database) -> Any:
+    """Relay + in-memory broker + the M2 consumers (KYC, antivirus), running as partner_worker."""
+    from app.audit.writer import AuditWriter  # noqa: PLC0415
+    from app.core.broker import InMemoryBroker  # noqa: PLC0415
+    from app.core.consumer import ConsumerRuntime  # noqa: PLC0415
+    from app.core.relay import OutboxRelay  # noqa: PLC0415
+    from app.modules.files.service import FileService  # noqa: PLC0415
+    from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
+
+    broker = InMemoryBroker(max_deliveries=3)
+    runtime = ConsumerRuntime(worker_db, broker)
+    audit = AuditWriter(services.cipher, worker_db)
+    await runtime.register(
+        KycWorker(services.kyc, services.onboarding.crypto, services.cipher, audit).consumer()
+    )
+    await runtime.register(FileService(services.store, services.antivirus, audit).scanner_consumer())
+    relay = OutboxRelay(worker_db, broker)
+
+    class Pipeline:
+        async def drain(self) -> None:
+            for _ in range(5):  # consumers may emit further events
+                await relay.publish_batch()
+                await broker.drain()
+
+    return Pipeline()

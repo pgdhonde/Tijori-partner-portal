@@ -12,6 +12,8 @@ enum StatusKind {
   request,
   consent,
   grant,
+  verification,
+  deviceKey,
 }
 
 @immutable
@@ -115,6 +117,27 @@ abstract final class StatusPresenter {
         Icons.timer_off_outlined,
       ),
       'REVOKED': StatusView('Revoked by family', TjTone.danger, _stop),
+    },
+    StatusKind.verification: {
+      'PENDING': StatusView('Checking', TjTone.info, _pending),
+      'IN_REVIEW': StatusView('With a Tijori reviewer', TjTone.info, _pending),
+      'VERIFIED': StatusView('Verified', TjTone.success, _ok),
+      'REJECTED': StatusView('Not verified', TjTone.danger, _stop),
+      'EXPIRED': StatusView(
+        'Expired',
+        TjTone.warning,
+        Icons.timer_off_outlined,
+      ),
+    },
+    StatusKind.deviceKey: {
+      'NONE': StatusView('No device key', TjTone.neutral, Icons.key_off),
+      'PENDING_ATTESTATION': StatusView(
+        'Awaiting approval',
+        TjTone.warning,
+        _pending,
+      ),
+      'ACTIVE': StatusView('Active', TjTone.success, Icons.key),
+      'REVOKED': StatusView('Revoked', TjTone.neutral, _stop),
     },
   };
 

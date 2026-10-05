@@ -11,6 +11,14 @@ import 'package:tijori_partner/core/env.dart';
 
 typedef CookieReader = String? Function(String name);
 
+/// A successful response: its JSON body and the ETag of the resource (if
+/// any), which must be echoed in If-Match to change it (design §13.1).
+class ApiResult {
+  const ApiResult(this.json, {this.etag});
+  final Map<String, dynamic> json;
+  final String? etag;
+}
+
 /// HTTP client for the partner API.
 ///
 /// Security rules (design §19.2):
@@ -29,6 +37,7 @@ class ApiClient {
 
   static const csrfCookie = 'tj_csrf';
   static const _prefix = '/api/v1/partner';
+  static const _publicPrefix = '/api/v1/public';
 
   final http.Client _http;
   final String _base;
@@ -45,7 +54,8 @@ class ApiClient {
   // ignore: use_setters_to_change_properties - explicit name reads better.
   void setAccessToken(String? token) => _accessToken = token;
 
-  Uri _uri(String path) => Uri.parse('$_base$_prefix$path');
+  Uri _uri(String path, {bool public = false}) =>
+      Uri.parse('$_base${public ? _publicPrefix : _prefix}$path');
 
   Map<String, String> _headers({bool auth = true}) => {
     'Content-Type': 'application/json',
@@ -63,6 +73,22 @@ class ApiClient {
   }) => _send('POST', path, body: body, auth: auth).then(_json);
 
   Future<void> delete(String path) => _send('DELETE', path);
+
+  /// Any method, with extra headers (If-Match, Idempotency-Key), returning
+  /// the body and ETag.
+  Future<ApiResult> request(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String> headers = const {},
+  }) async {
+    final response = await _send(method, path, body: body, extra: headers);
+    return ApiResult(_json(response), etag: response.headers['etag']);
+  }
+
+  /// Endpoints under /api/v1/public (no session), e.g. partner applications.
+  Future<Map<String, dynamic>> postPublic(String path, {Object? body}) =>
+      _send('POST', path, body: body, auth: false, public: true).then(_json);
 
   /// Refreshes the access token using the HttpOnly cookie. Returns false if
   /// the session is over.
@@ -110,11 +136,14 @@ class ApiClient {
     Object? body,
     bool auth = true,
     bool retried = false,
+    bool public = false,
+    Map<String, String> extra = const {},
   }) async {
     final http.Response response;
     try {
-      final request = http.Request(method, _uri(path))
-        ..headers.addAll(_headers(auth: auth));
+      final request = http.Request(method, _uri(path, public: public))
+        ..headers.addAll(_headers(auth: auth))
+        ..headers.addAll(extra);
       if (body != null) request.body = jsonEncode(body);
       response = await http.Response.fromStream(await _http.send(request));
     } on http.ClientException {
@@ -131,7 +160,14 @@ class ApiClient {
     // An expired access token is refreshed once, transparently.
     if (auth && !retried && error.status == 401 && error.isSessionEnded) {
       if (await refresh()) {
-        return _send(method, path, body: body, auth: auth, retried: true);
+        return _send(
+          method,
+          path,
+          body: body,
+          auth: auth,
+          retried: true,
+          extra: extra,
+        );
       }
       onSessionEnded?.call();
     }

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.bank_account.changed v1",
+  "description": "The payout bank account was set or replaced. Consumers: security notification to the Owner, KYC worker (penny drop).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bank_account_id",
+    "verification_id",
+    "changed_by"
+  ],
+  "properties": {
+    "bank_account_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "verification_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "changed_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.verification.completed v1",
+  "description": "A verification reached a decision or needs manual review. Consumers: notifications, onboarding status.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verification_id",
+    "type",
+    "status"
+  ],
+  "properties": {
+    "verification_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "enum": [
+        "PAN",
+        "GSTIN",
+        "CIN_LLPIN",
+        "PROFESSIONAL_REGISTRATION",
+        "BANK_ACCOUNT"
+      ]
+    },
+    "status": {
+      "enum": [
+        "IN_REVIEW",
+        "VERIFIED",
+        "REJECTED",
+        "EXPIRED"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$comment": "Agreement templates seeded by migration 0010 (T-054). The documents are placeholders until legal review (Q-05); publishing reviewed text is an admin action that creates version 2.",
+  "templates": [
+    {
+      "id": "a4355ea0-84d7-5705-963d-24e39547b68c",
+      "kind": "PARTNER_AGREEMENT",
+      "version": 1,
+      "title": "Tijori Partner Agreement",
+      "document": "agreements/partner-agreement.v1.md"
+    },
+    {
+      "id": "a09c7791-1fe8-5cde-bc90-c72fe6db1042",
+      "kind": "DPA",
+      "version": 1,
+      "title": "Data Processing Addendum",
+      "document": "agreements/dpa.v1.md"
+    }
+  ]
+}

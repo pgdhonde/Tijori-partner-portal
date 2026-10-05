@@ -65,10 +65,16 @@ ignore = ["PLR0913", "PLR2004", "RUF002", "RUF001"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI dependency markers are evaluated once at import, by design.
-extend-immutable-calls = ["fastapi.Depends", "app.authz.guards.session", "app.authz.guards.authorize"]
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Body",
+  "app.authz.guards.session",
+  "app.authz.guards.authorize",
+  "app.authz.admin_context.admin_authorize",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "E501"]
+"tests/**" = ["S101", "S105", "S106", "E501", "PLR0917", "PLR0915"]  # fixtures arrive as arguments
 "migrations/**" = ["E501", "S608"]  # DDL built from module constants only
 "scripts/**" = ["T201", "S603", "S105"]  # dev CLI: prints, runs local pg binaries, demo credentials
 
@@ -124,3 +130,22 @@ forbidden_modules = [
   "app.bootstrap",
 ]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "admin surface code never touches device keys or shares (PRIN-07)"
+type = "forbidden"
+source_modules = [
+  "app.authz.admin_context",
+  "app.modules.organisations.admin_service",
+  "app.modules.organisations.router_admin",
+  "app.modules.onboarding.router_admin",
+]
+forbidden_modules = ["app.modules.keys"]
+allow_indirect_imports = true
+
+# ---------------------------------------------------------------- coverage
+[tool.coverage.run]
+# Async SQLAlchemy runs ORM work inside greenlets; without this, coverage misses those lines.
+concurrency = ["greenlet", "thread"]
+source = ["app"]
+omit = ["app/tools/verify_device_signatures.py"]  # exercised by the CI interop step, not pytest

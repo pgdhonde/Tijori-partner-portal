@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 
+from app.bootstrap import build_worker_consumers
 from app.core.broker import AmqpBroker
 from app.core.config import get_settings
 from app.core.consumer import Consumer, ConsumerRuntime
@@ -26,7 +27,7 @@ async def main() -> None:
     broker = AmqpBroker(settings.amqp_url.get_secret_value())
     await broker.connect()
     runtime = ConsumerRuntime(db, broker)
-    for consumer in CONSUMERS:
+    for consumer in (*CONSUMERS, *build_worker_consumers(settings, db)):
         await runtime.register(consumer)
     try:
         await asyncio.Event().wait()

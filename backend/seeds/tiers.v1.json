@@ -1,0 +1,45 @@
+{
+  "$comment": "Built-in partner tiers (T-057, REQ-TIER-001). Seeded by migration 0010; later versions are created through the admin API, never by editing a published version. Entitlements are validated against app/modules/tiers/entitlements.schema.json.",
+  "default_tier": "STARTER",
+  "tiers": [
+    {
+      "id": "f04385e5-fedc-500e-a4af-1ca9ab3178e7",
+      "code": "STARTER",
+      "name": "Starter",
+      "version": 1,
+      "entitlements": {
+        "max_team_users": 5,
+        "max_branches": 1,
+        "max_referral_links": 5,
+        "max_active_families": 50,
+        "features": []
+      }
+    },
+    {
+      "id": "5cc788be-6e26-539a-b5a5-bf165cca14ff",
+      "code": "PROFESSIONAL",
+      "name": "Professional",
+      "version": 1,
+      "entitlements": {
+        "max_team_users": 25,
+        "max_branches": 5,
+        "max_referral_links": 50,
+        "max_active_families": 500,
+        "features": ["custom_checklists"]
+      }
+    },
+    {
+      "id": "23b1f71e-e7ce-55fd-aa01-1bd53886ceab",
+      "code": "ENTERPRISE",
+      "name": "Enterprise",
+      "version": 1,
+      "entitlements": {
+        "max_team_users": 500,
+        "max_branches": 100,
+        "max_referral_links": 1000,
+        "max_active_families": 20000,
+        "features": ["custom_checklists", "audit_export_api"]
+      }
+    }
+  ]
+}

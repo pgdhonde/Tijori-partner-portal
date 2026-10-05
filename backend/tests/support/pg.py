@@ -26,7 +26,15 @@ ROLE_PASSWORD = "test-only"
 APP_ROLES = ("partner_app", "customer_partner_app", "admin_partner_app", "partner_worker")
 # Tables holding seed data from migrations; never truncated between tests.
 SEEDED_TABLES = frozenset(
-    {"alembic_version", "partner_types", "partner_capabilities", "partner_roles", "partner_role_capabilities"}
+    {
+        "alembic_version",
+        "partner_types",
+        "partner_capabilities",
+        "partner_roles",
+        "partner_role_capabilities",
+        "partner_tiers",
+        "partner_agreement_templates",
+    }
 )
 
 
@@ -211,5 +219,8 @@ async def truncate_all(cluster: PgCluster) -> None:
                 "(SELECT id FROM partner_roles WHERE NOT is_builtin)"
             )
             await conn.execute("DELETE FROM partner_roles WHERE NOT is_builtin")
+            # Seeds have no creating admin; anything a test created through the admin API does.
+            await conn.execute("DELETE FROM partner_tiers WHERE created_by_admin IS NOT NULL")
+            await conn.execute("DELETE FROM partner_agreement_templates WHERE created_by_admin IS NOT NULL")
     finally:
         await conn.close()

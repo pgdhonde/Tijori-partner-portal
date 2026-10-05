@@ -1,0 +1,48 @@
+{
+  "$comment": "RFC 8785 vectors shared by backend (crypto_verify.jcs) and frontend (core/crypto/jcs.dart). Regenerate only from the backend implementation.",
+  "vectors": [
+    {
+      "input": {
+        "purpose": "tj-key-registration-v1",
+        "challenge": "q9X-_a",
+        "user_id": "pus_01J9Z3",
+        "device_id": "dev_01J9Z3",
+        "suite": "TJ-SHARE-v1",
+        "enc_public_key": "AAEC",
+        "sig_public_key": "AwQF"
+      },
+      "canonical": "{\"challenge\":\"q9X-_a\",\"device_id\":\"dev_01J9Z3\",\"enc_public_key\":\"AAEC\",\"purpose\":\"tj-key-registration-v1\",\"sig_public_key\":\"AwQF\",\"suite\":\"TJ-SHARE-v1\",\"user_id\":\"pus_01J9Z3\"}"
+    },
+    {
+      "input": {
+        "b": 2,
+        "a": [
+          true,
+          null,
+          "x"
+        ],
+        "c": {
+          "z": 1,
+          "y": "\u00e9"
+        }
+      },
+      "canonical": "{\"a\":[true,null,\"x\"],\"b\":2,\"c\":{\"y\":\"\u00e9\",\"z\":1}}"
+    },
+    {
+      "input": {
+        "\ufb33": 1,
+        "\ud834\udd1e": 2,
+        "esc": "tab\there \"quoted\" back\\slash \u0001 \u2028 \u20ac"
+      },
+      "canonical": "{\"esc\":\"tab\\there \\\"quoted\\\" back\\\\slash \\u0001 \u2028 \u20ac\",\"\ud834\udd1e\":2,\"\ufb33\":1}"
+    },
+    {
+      "input": {
+        "n": -9007199254740991,
+        "e": [],
+        "o": {}
+      },
+      "canonical": "{\"e\":[],\"n\":-9007199254740991,\"o\":{}}"
+    }
+  ]
+}

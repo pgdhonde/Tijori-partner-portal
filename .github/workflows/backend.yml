@@ -1,7 +1,7 @@
 name: backend
 on:
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "frontend/web/js/**", "frontend/test/js/**", "frontend/test/fixtures/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
 permissions:
@@ -57,3 +57,7 @@ jobs:
           TJ_ENV: ci
           TJ_TEST_PG_ADMIN_URL: postgresql://postgres:ci-only@localhost:5432/postgres
         run: pytest --cov=app --cov-report=xml --cov-fail-under=85
+      - name: Browser key code verifies on the server (T-066)
+        run: |
+          node ../frontend/test/js/interop_check.cjs > /tmp/signed.json
+          python -m app.tools.verify_device_signatures /tmp/signed.json

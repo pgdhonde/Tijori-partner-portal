@@ -51,6 +51,7 @@ from app.modules.identity.tokens import (
     parse_compound,
     secret_matches,
 )
+from app.modules.onboarding.agreements import REACCEPTANCE_SQL
 from app.modules.team.models import PartnerUser, UserStatus
 from app.ports.email import EmailMessage, EmailSender
 
@@ -66,6 +67,20 @@ LAST_SEEN_WRITE_INTERVAL = timedelta(seconds=60)
 KIND_CHALLENGE = "chl"
 KIND_REFRESH = "rt"
 KIND_EMAIL = "et"
+
+# Session, user and organisation state for every authenticated request (T-036). Read from
+# PostgreSQL each time, never cached, so revocations and status changes apply immediately.
+_AUTH_QUERY = text(f"""
+    SELECT s.status, s.last_seen_at, s.absolute_expires_at, s.idle_timeout_s, s.step_up_at,
+           s.mfa_enrolment_only, s.device_id, s.risk_score,
+           u.status AS user_status, u.authz_version AS user_authz_version,
+           o.status AS org_status, o.authz_version AS org_authz_version,
+           {REACCEPTANCE_SQL} AS agreement_required
+    FROM partner_sessions s
+    JOIN partner_users u ON u.id = s.user_id
+    JOIN partner_organisations o ON o.id = u.org_id
+    WHERE s.id = :sid AND s.user_id = :uid
+""")  # noqa: S608 - interpolates a module constant only
 
 
 @dataclass(frozen=True)
@@ -596,6 +611,24 @@ class IdentityService:
             return "IDLE_TIMEOUT"
         return None
 
+    async def revoke_user_sessions(self, s: AsyncSession, user_id: uuid.UUID, reason: str) -> int:
+        """End every active session of a user (disable, offboard, role-holder removal)."""
+        now = utcnow()
+        sessions = (
+            (
+                await s.execute(
+                    select(PartnerSession)
+                    .where(PartnerSession.user_id == user_id, PartnerSession.status == SessionStatus.ACTIVE)
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for session in sessions:
+            await self._revoke_session(s, session, reason, now)
+        return len(sessions)
+
     async def _revoke_session(
         self, s: AsyncSession, session: PartnerSession, reason: str, now: datetime
     ) -> None:
@@ -660,16 +693,7 @@ class IdentityService:
             row = (
                 (
                     await s.execute(
-                        text("""
-                SELECT s.status, s.last_seen_at, s.absolute_expires_at, s.idle_timeout_s, s.step_up_at,
-                       s.mfa_enrolment_only, s.device_id, s.risk_score,
-                       u.status AS user_status, u.authz_version AS user_authz_version,
-                       o.status AS org_status, o.authz_version AS org_authz_version
-                FROM partner_sessions s
-                JOIN partner_users u ON u.id = s.user_id
-                JOIN partner_organisations o ON o.id = u.org_id
-                WHERE s.id = :sid AND s.user_id = :uid
-            """),
+                        _AUTH_QUERY,
                         {"sid": claims.session_id, "uid": claims.user_id},
                     )
                 )
@@ -702,6 +726,7 @@ class IdentityService:
             step_up_at=row["step_up_at"],
             risk_score=row["risk_score"],
             meta=meta,
+            agreement_required=bool(row["agreement_required"]),
         )
 
     # ================================================================ TOTP enrolment (T-034)

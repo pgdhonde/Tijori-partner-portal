@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tijori_partner/core/api/api_error.dart';
+import 'package:tijori_partner/design_system/components/tj_button.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_scaffold.dart';
 
@@ -97,6 +99,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 24),
               BusyButton(label: 'Continue', busy: _busy, onPressed: _submit),
+              const SizedBox(height: 8),
+              TjButton(
+                label: 'Forgot your password?',
+                variant: TjButtonVariant.text,
+                onPressed: () => context.go('/forgot-password'),
+              ),
+              TjButton(
+                label: 'New partner? Apply to join Tijori',
+                variant: TjButtonVariant.text,
+                onPressed: () => context.go('/apply'),
+              ),
             ],
           ),
         ),

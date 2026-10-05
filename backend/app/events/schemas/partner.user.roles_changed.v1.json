@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.user.roles_changed v1",
+  "description": "A user's role assignments changed. Consumers: projections, SSE (capability refresh), notifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "user_id",
+    "changed_by"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "changed_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

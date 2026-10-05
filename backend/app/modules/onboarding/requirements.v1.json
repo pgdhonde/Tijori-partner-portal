@@ -1,0 +1,58 @@
+{
+  "$comment": "What each partner type must complete before submitting (T-051, REQ-ONB-004). 'sections' are mandatory onboarding sections; 'verifications' must be VERIFIED before approval; 'registration_bodies' lists the professional bodies accepted for PROFESSIONAL_REGISTRATION. JSON rather than the YAML named in tasks.md, matching roles.v1.json.",
+  "version": 1,
+  "default": {
+    "sections": ["organisation", "contacts", "locations", "commercial"],
+    "verifications": ["PAN"],
+    "requires_gstin": false,
+    "requires_cin_llpin": false,
+    "registration_bodies": []
+  },
+  "partner_types": {
+    "CHARTERED_ACCOUNTANT": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "PROFESSIONAL_REGISTRATION"],
+      "registration_bodies": ["ICAI"]
+    },
+    "LAWYER": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "PROFESSIONAL_REGISTRATION"],
+      "registration_bodies": ["BAR_COUNCIL"]
+    },
+    "INVESTMENT_ADVISOR": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "PROFESSIONAL_REGISTRATION"],
+      "registration_bodies": ["SEBI_RIA", "SEBI_RA"]
+    },
+    "WEALTH_MANAGER": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "PROFESSIONAL_REGISTRATION"],
+      "registration_bodies": ["SEBI_RIA", "SEBI_PMS", "AMFI_ARN"]
+    },
+    "INSURANCE_ADVISOR": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "PROFESSIONAL_REGISTRATION"],
+      "registration_bodies": ["IRDAI"]
+    },
+    "FAMILY_OFFICE": {
+      "sections": ["organisation", "contacts", "professional", "locations", "commercial"],
+      "verifications": ["PAN", "GSTIN", "CIN_LLPIN"],
+      "requires_gstin": true,
+      "requires_cin_llpin": true
+    },
+    "BANK": {
+      "verifications": ["PAN", "GSTIN", "CIN_LLPIN"],
+      "requires_gstin": true,
+      "requires_cin_llpin": true
+    },
+    "NBFC": {
+      "verifications": ["PAN", "GSTIN", "CIN_LLPIN"],
+      "requires_gstin": true,
+      "requires_cin_llpin": true
+    },
+    "CORPORATE_HR": {
+      "verifications": ["PAN", "GSTIN"],
+      "requires_gstin": true
+    }
+  }
+}

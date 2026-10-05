@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.models_base import Base, OrgScoped, Timestamps, UUIDv7PK, Versioned
+from app.modules.tiers import models as _tiers  # noqa: F401 - registers partner_tiers for the tier_id FK
 
 
 class OrgStatus:
@@ -58,7 +59,7 @@ class Organisation(UUIDv7PK, Timestamps, Versioned, Base):
     status: Mapped[str] = mapped_column(Text, default=OrgStatus.DRAFT)
     verification_status: Mapped[str] = mapped_column(Text, default="PENDING")
     activation_status: Mapped[str] = mapped_column(Text, default="INACTIVE")
-    tier_id: Mapped[uuid.UUID | None]
+    tier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("partner_tiers.id"))
     authz_version: Mapped[int] = mapped_column(Integer, default=1)
     # C3 fields: encrypted at the application layer, with HMAC blind indexes for uniqueness.
     pan_enc: Mapped[bytes | None] = mapped_column(LargeBinary)

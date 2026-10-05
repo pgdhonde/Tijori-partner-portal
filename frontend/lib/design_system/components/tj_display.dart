@@ -82,12 +82,17 @@ class TjStatusChip extends StatelessWidget {
           children: [
             Icon(status.icon, size: 16, color: status.tone.foreground),
             const SizedBox(width: 6),
-            Text(
-              status.label,
-              style: TextStyle(
-                color: status.tone.foreground,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            // Narrow table cells: shorten with an ellipsis rather than
+            // overflow; the full label stays in the semantics label above.
+            Flexible(
+              child: Text(
+                status.label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: status.tone.foreground,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

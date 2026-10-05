@@ -114,6 +114,8 @@ class MeSessionOut(BaseModel):
     idle_timeout_s: int
     mfa_enrolment_required: bool
     step_up_valid_until: datetime | None
+    # The signed-in device; device keys are registered against it (T-065).
+    device_id: str | None = None
 
 
 class MeResponse(BaseModel):

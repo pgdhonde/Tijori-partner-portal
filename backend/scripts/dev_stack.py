@@ -7,7 +7,7 @@
 * PostgreSQL: a private cluster in backend/.devdb on port 54329, using your installed PostgreSQL
   binaries. Your own PostgreSQL service and its data are never touched.
 * Redis: an in-process fake (rate limiting and caches work; nothing persists).
-* Email: logged to the console (recipients and tokens are redacted). Use the seeded user instead.
+* Email: written to backend/.devdb/mail/ (one file per message), so invitation links can be followed.
 * The seeded TOTP secret is printed once; add it to an authenticator app to sign in.
 
 Development only: trust authentication on 127.0.0.1, throwaway keys per run.
@@ -166,7 +166,10 @@ def serve(cluster: pg.PgCluster, port: int) -> None:
         public_base_url=SPA_ORIGIN,
         **dev_keys(),
     )
-    services = build_services(settings, redis=fakeredis.FakeAsyncRedis())
+    from app.adapters.email import DevMailbox  # noqa: PLC0415
+
+    mailbox = DEV_ROOT / "mail"
+    services = build_services(settings, redis=fakeredis.FakeAsyncRedis(), email=DevMailbox(mailbox))
 
     async def seed_then_release() -> None:
         await seed(services)
@@ -174,6 +177,7 @@ def serve(cluster: pg.PgCluster, port: int) -> None:
 
     asyncio.run(seed_then_release())
     print(f"API: http://localhost:{port}   (SPA origin allowed: {SPA_ORIGIN})")
+    print(f"Emails (invitation and reset links) are written to {mailbox}")
     uvicorn.run(build(settings, services), host="127.0.0.1", port=port, log_level="info")
 
 

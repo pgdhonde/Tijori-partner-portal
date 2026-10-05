@@ -6,8 +6,9 @@ contains admin or customer routes (PRIN-07, REQ-SEC-015).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -61,21 +62,31 @@ _HTTP_STATUS_CODES = {
 }
 
 
-def validation_field_errors(exc: RequestValidationError) -> list[FieldError]:
-    """Map Pydantic errors to API field errors. Input values are never included."""
+def field_errors(errors: Sequence[Mapping[str, Any]]) -> list[FieldError]:
+    """Map Pydantic errors to API field errors. Input values are never included.
+
+    For our own validators (``ValueError`` raised in an ``AfterValidator``) the message is the
+    user-facing text we wrote, without Pydantic's "Value error, " prefix.
+    """
     out: list[FieldError] = []
-    for err in exc.errors():
+    for err in errors:
         loc = [str(p) for p in err.get("loc", ())]
         if loc and loc[0] in ("body", "query", "path", "header", "cookie"):
             loc = loc[1:]
+        ctx_error = (err.get("ctx") or {}).get("error")
+        message = str(ctx_error) if err.get("type") == "value_error" and ctx_error else err.get("msg")
         out.append(
             FieldError(
                 field=".".join(loc) or "_",
                 code=str(err.get("type", "invalid")),
-                message=str(err.get("msg", "Invalid value.")),
+                message=str(message or "Invalid value."),
             )
         )
     return out
+
+
+def validation_field_errors(exc: RequestValidationError) -> list[FieldError]:
+    return field_errors(exc.errors())
 
 
 def create_app(

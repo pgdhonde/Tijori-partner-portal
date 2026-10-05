@@ -11,11 +11,23 @@ from fastapi import APIRouter, FastAPI
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
 from app.modules.identity.router_partner import router as identity_router
+from app.modules.keys.router_partner import router as keys_router
+from app.modules.onboarding.router_partner import router as onboarding_router
+from app.modules.onboarding.router_public import router as public_onboarding_router
+from app.modules.organisations.router_partner import router as organisation_router
+from app.modules.team.router_partner import router as team_router
 
 SURFACE = Surface.PARTNER
 
 # Routers for this surface only. Modules register theirs here as they are built.
-ROUTERS: tuple[APIRouter, ...] = (identity_router,)
+ROUTERS: tuple[APIRouter, ...] = (
+    identity_router,
+    public_onboarding_router,
+    onboarding_router,
+    organisation_router,
+    team_router,
+    keys_router,
+)
 
 
 def build(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
