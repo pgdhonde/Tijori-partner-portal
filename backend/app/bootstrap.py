@@ -32,9 +32,12 @@ from app.core.rate_limit import RateLimiter
 from app.core.storage import MemoryObjectStore, ObjectStore, S3ObjectStore
 from app.core.telemetry import configure_telemetry, instrument_app
 from app.modules.checklists.service import ChecklistService
+from app.modules.consents.decision import DecisionService
+from app.modules.consents.service import ConsentService
 from app.modules.families.projections import SnapshotProjector
 from app.modules.families.service import FamilyService
 from app.modules.files.service import FileService
+from app.modules.grants.service import GrantService
 from app.modules.identity import mfa
 from app.modules.identity.passwords import PasswordService
 from app.modules.identity.service import IdentityService
@@ -45,6 +48,9 @@ from app.modules.onboarding.service import OnboardingService
 from app.modules.onboarding.verifications import KycWorker
 from app.modules.organisations.admin_service import AdminOrgService
 from app.modules.readiness.service import ReadinessService
+from app.modules.requests.service import RequestService
+from app.modules.shares.rewrap import RewrapService
+from app.modules.shares.service import ShareService
 from app.modules.team.service import TeamService
 from app.ports.antivirus import Antivirus, ClamdAntivirus, FakeAntivirus
 from app.ports.bot import BotVerifier, DevBotVerifier, TurnstileVerifier
@@ -82,6 +88,12 @@ class Services:
     projector: SnapshotProjector
     checklists: ChecklistService
     readiness: ReadinessService
+    consents: ConsentService
+    requests: RequestService
+    decisions: DecisionService
+    shares: ShareService
+    grants: GrantService
+    rewraps: RewrapService
     admin_auth: AdminAuthenticator | None = None
     customer_auth: CustomerAuthenticator | None = None
     extras: dict[str, object] = field(default_factory=dict)
@@ -141,6 +153,8 @@ def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
         checklists.activation_consumer(),
         checklists.signal_consumer(),
         families.expiry_consumer(),
+        *GrantService(audit).consumers(),
+        *RewrapService(audit, core).consumers(),
     ]
 
 
@@ -274,6 +288,7 @@ def build_services(
         else None
     )
     cursors = CursorCodec([_key_bytes(settings.cursor_hmac_key, name="cursor_hmac_key", dev_fallback=local)])
+    consents = ConsentService(audit=audit, limiter=limiter, core=core)
     return Services(
         settings=settings,
         db=db,
@@ -305,6 +320,12 @@ def build_services(
         projector=SnapshotProjector(core, redis),
         checklists=ChecklistService(audit, core),
         readiness=ReadinessService(core, redis),
+        consents=consents,
+        requests=RequestService(audit=audit, consents=consents, core=core),
+        decisions=DecisionService(audit, store),
+        shares=ShareService(audit, store),
+        grants=GrantService(audit),
+        rewraps=RewrapService(audit, core),
         customer_auth=customer_auth,
     )
 

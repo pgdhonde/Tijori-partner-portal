@@ -12,12 +12,15 @@ from fastapi import APIRouter, FastAPI
 
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
+from app.modules.consents.router_customer import router as consents_router
 from app.modules.families.router_customer import router as links_router
+from app.modules.grants.router_customer import router as grants_router
+from app.modules.requests.router_customer import router as requests_router
 
 SURFACE = Surface.CUSTOMER
 
 # Routers for this surface only. Modules register theirs here as they are built.
-ROUTERS: tuple[APIRouter, ...] = (links_router,)
+ROUTERS: tuple[APIRouter, ...] = (links_router, consents_router, grants_router, requests_router)
 
 
 def build(settings: Settings | None = None, services: Services | None = None) -> FastAPI:

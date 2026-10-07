@@ -498,6 +498,7 @@ cryptography==50.0.2 \
     --hash=sha256:fdd28f912fccfec1846a94e2e1e8f9b0012f557f0c46fe4f3eb0d7a87afcf90b
     # via
     #   tijori-partner-backend (pyproject.toml)
+    #   pyhpke
     #   pyjwt
     #   pyopenssl
     #   webauthn
@@ -1968,6 +1969,10 @@ pygments==2.21.0 \
     # via
     #   pytest
     #   rich
+pyhpke==0.6.5 \
+    --hash=sha256:8dac22eb143cd83b8066213b8ad0ecc9d5326ef41f930197197f3bbb5c99cb93 \
+    --hash=sha256:e8d794724e43053fe04e8971be55033225d6da904effc748b303cece763a3f3c
+    # via tijori-partner-backend (pyproject.toml)
 pyjwt==2.15.1 \
     --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193 \
     --hash=sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8

@@ -174,13 +174,16 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     from app.modules.families.projections import SnapshotProjector  # noqa: PLC0415
     from app.modules.families.service import FamilyService  # noqa: PLC0415
     from app.modules.files.service import FileService  # noqa: PLC0415
+    from app.modules.grants.service import GrantService  # noqa: PLC0415
     from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
+    from app.modules.shares.rewrap import RewrapService  # noqa: PLC0415
 
     broker = InMemoryBroker(max_deliveries=3)
     runtime = ConsumerRuntime(worker_db, broker)
     audit = AuditWriter(services.cipher, worker_db)
     projector = SnapshotProjector(services.core, services.redis)
     checklists = ChecklistService(audit, services.core)
+    grants = GrantService(audit)
     families = FamilyService(
         db=worker_db,
         audit=audit,
@@ -197,6 +200,8 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
         checklists.activation_consumer(),
         checklists.signal_consumer(),
         families.expiry_consumer(),
+        *grants.consumers(),
+        *RewrapService(audit, services.core).consumers(),
     ):
         await runtime.register(consumer)
     relay = OutboxRelay(worker_db, broker)
@@ -206,6 +211,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
             self.broker = broker
             self.projector = projector
             self.families = families
+            self.grants = grants
             self.db = worker_db
 
         async def drain(self) -> None:
@@ -255,7 +261,9 @@ async def customer_client(
     settings = test_settings.model_copy(
         update={"customer_jwks": customer_idp.jwks_json(), "customer_token_issuer": CUSTOMER_ISSUER}
     )
-    built = build_services(settings, db=customer_db, redis=redis, email=email, core=services.core)
+    built = build_services(
+        settings, db=customer_db, redis=redis, email=email, core=services.core, store=services.store
+    )
     app = build_customer(settings, built)
     transport = httpx2.ASGITransport(app=app, client=("198.51.100.20", 53000))
     async with httpx2.AsyncClient(transport=transport, base_url="https://app.tijori.ai") as http:

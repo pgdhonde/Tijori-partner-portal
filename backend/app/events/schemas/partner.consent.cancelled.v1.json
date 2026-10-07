@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.consent.cancelled v1",
+  "description": "The partner withdrew the request. Consumers: projections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "consent_request_id",
+    "status"
+  ],
+  "properties": {
+    "consent_request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "PARTIALLY_APPROVED",
+        "DENIED",
+        "EXPIRED",
+        "CANCELLED"
+      ]
+    },
+    "requested_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

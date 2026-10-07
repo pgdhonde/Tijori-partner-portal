@@ -80,6 +80,16 @@ def visible_link_ids(
     )
 
 
+def scoped_link_ids(
+    principal: Principal, capability: Capability = Capability.FAMILY_READ
+) -> Select[tuple[uuid.UUID]]:
+    """Links in the caller's scope whatever their status: for registers of past activity (grants,
+    consent history) that must stay readable after a link ends."""
+    return select(FamilyLink.id).where(
+        FamilyLink.org_id == principal.ctx.org_id, _scope_predicate(principal, capability)
+    )
+
+
 async def get_visible_link(
     session: AsyncSession,
     principal: Principal,

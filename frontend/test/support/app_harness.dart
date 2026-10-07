@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tijori_partner/app/app.dart';
 import 'package:tijori_partner/core/api/api_client.dart';
+import 'package:tijori_partner/core/crypto/device_key_store.dart';
 
 import 'fake_api.dart';
 
@@ -12,6 +13,7 @@ Future<FakePartnerApi> pumpApp(
   bool hasMfa = true,
   String orgStatus = 'ACTIVE',
   bool owner = false,
+  DeviceKeyStore? keyStore,
 }) async {
   // Tall enough that the whole grouped sidebar is laid out (it scrolls in
   // real use; the lazy list would not build off-screen items in a test).
@@ -26,6 +28,8 @@ Future<FakePartnerApi> pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (keyStore != null)
+          deviceKeyStoreProvider.overrideWithValue(keyStore),
         apiClientProvider.overrideWithValue(
           ApiClient(
             httpClient: api.client,
@@ -58,8 +62,14 @@ Future<FakePartnerApi> signedIn(
   WidgetTester tester, {
   String orgStatus = 'ACTIVE',
   bool owner = false,
+  DeviceKeyStore? keyStore,
 }) async {
-  final api = await pumpApp(tester, orgStatus: orgStatus, owner: owner);
+  final api = await pumpApp(
+    tester,
+    orgStatus: orgStatus,
+    owner: owner,
+    keyStore: keyStore,
+  );
   await signIn(tester);
   await tester.enterText(find.byType(TextField), FakePartnerApi.totp);
   await tester.tap(find.widgetWithText(FilledButton, 'Verify'));

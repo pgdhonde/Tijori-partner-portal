@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:tijori_partner/core/crypto/device_key_store.dart';
@@ -15,6 +16,12 @@ extension type _TjKeys(JSObject _) implements JSObject {
     JSString enc,
     JSString sig,
   );
+  external JSPromise<JSString> decryptShare(
+    JSString userId,
+    JSAny wrapped,
+    JSAny content,
+  );
+  external JSPromise<JSString> sha256Hex(JSString b64);
 }
 
 DeviceKeyStore createDeviceKeyStore() => _WebStore();
@@ -64,4 +71,24 @@ class _WebStore implements DeviceKeyStore {
   ) async =>
       (await _keys.fingerprintOf(suite.toJS, encB64.toJS, sigB64.toJS).toDart)
           .toDart;
+
+  @override
+  Future<List<int>> decryptShare(
+    String userId,
+    WrappedShareKey wrapped,
+    ShareContent content,
+  ) async {
+    final out = await _keys
+        .decryptShare(
+          userId.toJS,
+          wrapped.toJson().jsify()!,
+          content.toJson().jsify()!,
+        )
+        .toDart;
+    return base64Url.decode(base64Url.normalize(out.toDart));
+  }
+
+  @override
+  Future<String> sha256Hex(String b64) async =>
+      (await _keys.sha256Hex(b64.toJS).toDart).toDart;
 }

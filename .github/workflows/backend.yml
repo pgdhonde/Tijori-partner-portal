@@ -61,3 +61,5 @@ jobs:
         run: |
           node ../frontend/test/js/interop_check.cjs > /tmp/signed.json
           python -m app.tools.verify_device_signatures /tmp/signed.json
+      - name: Browser opens shares sealed by the reference client (T-102)
+        run: node ../frontend/test/js/share_check.cjs

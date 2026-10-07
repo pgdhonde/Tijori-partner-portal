@@ -14,6 +14,6 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('Buttons'), findsOneWidget);
-    expect(find.text('Revoked by family'), findsOneWidget);
+    expect(find.text('Revoked'), findsWidgets); // grant and device key
   });
 }

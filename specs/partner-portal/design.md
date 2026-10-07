@@ -619,6 +619,13 @@ Registration (`POST /partner/keys`, step-up):
 
 The server stores the manifest fields structurally, plus the signature, in `partner_share_envelopes`, and the wrapped keys in `partner_wrapped_keys` (§12).
 
+**Implemented in M4 (2026-10-06):**
+- **HPKE `info` binds the consent item, not the grant** (deviation). It is `JCS({crypto_version, share_id, consent_item_id, recipient_key_id})`. Grants are created by the decision itself, so their IDs do not exist yet when the family's client wraps. The binding is just as specific: one approved item, one share, one recipient key. The server recomputes it byte for byte and rejects any mismatch (`app/modules/shares/bindings.py`).
+- **`family_id` in manifests and the content AAD is the link ID** (`lnk_…`) of the requesting organisation, consistent with §15.4's partner-facing IDs. The manifest names no grant IDs, for the same reason as above. The server also checks the manifest's `schema_version` against the prepared envelope.
+- **Ciphertext layout** is WebCrypto's `ct || tag`; `content.length` counts both, and the manifest repeats the tag.
+- **Partner-side decryption** is HPKE base-mode `open`, implemented on WebCrypto in `web/js/tj-keys.js`. The device key is used in place (`deriveBits` on the non-extractable key), and the unwrapped data key is imported non-extractable and never reaches Dart. Python (pyhpke) and browser agree on shared vectors (`frontend/test/fixtures/hpke_vectors.json`, checked by `test/js/share_check.cjs` in CI and by `tests/unit/test_hpke_vectors.py`).
+- **Pending:** checking the manifest signature in the viewer needs the family's public signing key from the core platform, and the family-side approval UI lives in the Tijori customer app. The customer API is complete and tested end to end against a reference client (`backend/tests/support/zk_client.py`).
+
 ### 8.5 Sharing sequence (approval → delivery → access)
 
 ```mermaid
@@ -1657,6 +1664,8 @@ stateDiagram-v2
   - `PAUSED → ACTIVE` (`resume`).
 - **Unbound invitations.** A link to someone who is not yet a customer has no `family_id` until they sign up and claim it. The claim runs through the `SECURITY DEFINER` function `tj_claim_family_link`, is single-use and expires after 30 days.
 - **Partner-facing IDs.** Partners address families by their **link** ID (`lnk_…`), never the core family ID, so two organisations serving the same family cannot correlate it. This is a deviation from the `fam_…` examples in §13.4.
+
+**Implemented in M4 (2026-10-06):** requests follow the diagram below (`app/modules/requests/state_machine.py`). Sending a request creates its consent request in the same transaction, using the `consent_options` stored with the draft (a column added for this): one attribute-level item per requested field, plus one category- or asset-level item for documents, which the family narrows to the documents it picks. Closing needs every item ACCEPTED or WAIVED and never revokes grants. A new `GET /partner/catalog` gives composers the schema codes and the organisation's purposes.
 
 ### 15.4 Information / document request (REQ-IREQ-002)
 

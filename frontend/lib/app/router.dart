@@ -17,7 +17,10 @@ import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
 import 'package:tijori_partner/features/onboarding/onboarding_screen.dart';
 import 'package:tijori_partner/features/organisation/structure_screens.dart';
 import 'package:tijori_partner/features/organisation/team_screen.dart';
+import 'package:tijori_partner/features/requests/requests_screen.dart';
 import 'package:tijori_partner/features/settings/security_screen.dart';
+import 'package:tijori_partner/features/sharing/documents_screen.dart';
+import 'package:tijori_partner/features/sharing/permissions_screen.dart';
 
 /// Reachable without a session: the application form and emailed links.
 const publicPaths = {
@@ -39,6 +42,9 @@ const onboardingPaths = {
 final Map<String, Widget Function()> builtScreens = {
   '/onboarding': OnboardingScreen.new,
   '/families': FamiliesScreen.new,
+  '/requests': RequestsScreen.new,
+  '/documents': DocumentsScreen.new,
+  '/compliance/permissions': PermissionsScreen.new,
   '/org/team': TeamScreen.new,
   '/org/roles': RolesScreen.new,
   '/org/branches': BranchesScreen.new,
@@ -117,6 +123,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/onboarding',
             builder: (_, _) => const OnboardingScreen(),
+          ),
+          GoRoute(
+            path: '/requests/:id',
+            builder: (_, state) => RequestDetailScreen(
+              key: ValueKey(state.pathParameters['id']),
+              requestId: state.pathParameters['id']!,
+            ),
           ),
           GoRoute(
             path: '/families/:id',

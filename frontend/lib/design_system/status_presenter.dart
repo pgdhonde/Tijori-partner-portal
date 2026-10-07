@@ -118,7 +118,7 @@ abstract final class StatusPresenter {
         TjTone.neutral,
         Icons.timer_off_outlined,
       ),
-      'REVOKED': StatusView('Revoked by family', TjTone.danger, _stop),
+      'REVOKED': StatusView('Revoked', TjTone.danger, _stop),
     },
     StatusKind.verification: {
       'PENDING': StatusView('Checking', TjTone.info, _pending),

@@ -16,6 +16,8 @@ import 'package:tijori_partner/features/families/families_screen.dart'
 import 'package:tijori_partner/features/family_detail/checklist_tab.dart';
 import 'package:tijori_partner/features/family_detail/readiness_tab.dart';
 import 'package:tijori_partner/features/organisation/org_api.dart';
+import 'package:tijori_partner/features/requests/requests_screen.dart';
+import 'package:tijori_partner/features/sharing/consent_composer.dart';
 
 /// Family detail (T-081). Everything shown is safe summary metadata; no
 /// vault values, document names or contents appear on these tabs.
@@ -76,6 +78,18 @@ class _FamilyDetailState extends ConsumerState<FamilyDetailScreen> {
             ('readiness', 'Readiness', ReadinessTab(familyId: family.id)),
           if (_can('checklist.read'))
             ('checklist', 'Checklist', ChecklistTab(familyId: family.id)),
+          if (_can('request.read'))
+            (
+              'requests',
+              'Requests',
+              Padding(
+                padding: const EdgeInsets.only(top: TjSpace.lg),
+                child: RequestsList(
+                  familyId: family.id,
+                  familyName: family.displayName,
+                ),
+              ),
+            ),
           ('activity', 'Activity', _Activity(familyId: family.id)),
         ];
         final initial = tabs.indexWhere((t) => t.$1 == widget.tab);
@@ -98,6 +112,26 @@ class _FamilyDetailState extends ConsumerState<FamilyDetailScreen> {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
+                  if (_can('consent.request.create'))
+                    TjButton(
+                      label: 'Ask for access',
+                      icon: Icons.lock_open_outlined,
+                      variant: TjButtonVariant.secondary,
+                      onPressed: () async {
+                        final sent = await showConsentComposer(
+                          context,
+                          familyId: family.id,
+                          familyName: family.displayName,
+                        );
+                        if (sent != null && context.mounted) {
+                          showTjToast(
+                            context,
+                            'Request sent. The family decides in the '
+                            'Tijori app.',
+                          );
+                        }
+                      },
+                    ),
                 ],
               ),
               const SizedBox(height: TjSpace.md),

@@ -25,4 +25,12 @@ class _UnavailableStore implements DeviceKeyStore {
     String encB64,
     String sigB64,
   ) async => _fail();
+  @override
+  Future<List<int>> decryptShare(
+    String userId,
+    WrappedShareKey wrapped,
+    ShareContent content,
+  ) async => _fail();
+  @override
+  Future<String> sha256Hex(String b64) async => _fail();
 }

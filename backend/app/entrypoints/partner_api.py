@@ -10,12 +10,15 @@ from fastapi import APIRouter, FastAPI
 
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
+from app.modules.consents.router_partner import router as consents_router
 from app.modules.families.router_partner import router as families_router
 from app.modules.identity.router_partner import router as identity_router
 from app.modules.keys.router_partner import router as keys_router
 from app.modules.onboarding.router_partner import router as onboarding_router
 from app.modules.onboarding.router_public import router as public_onboarding_router
 from app.modules.organisations.router_partner import router as organisation_router
+from app.modules.requests.router_partner import router as requests_router
+from app.modules.shares.router_partner import router as shares_router
 from app.modules.team.router_partner import router as team_router
 
 SURFACE = Surface.PARTNER
@@ -29,6 +32,9 @@ ROUTERS: tuple[APIRouter, ...] = (
     team_router,
     keys_router,
     families_router,
+    consents_router,
+    shares_router,
+    requests_router,
 )
 
 

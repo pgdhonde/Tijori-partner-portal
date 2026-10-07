@@ -64,11 +64,25 @@ class ReadinessSnapshot:
 
 @dataclass(frozen=True)
 class CategorySchema:
-    """Labels for category and item codes. Labels come from Tijori's schema, never customers."""
+    """Labels for category and item codes. Labels come from Tijori's schema, never customers.
+
+    ``fields`` are attribute codes (``property.lawyer_contact``) and ``document_types`` document
+    type codes (``PROPERTY_INSURANCE_POLICY``); both map to their category. Requests may name only
+    codes that exist here (REQ-IREQ-007).
+    """
 
     version: str
     category_labels: dict[str, str]
     item_labels: dict[str, str]
+    fields: dict[str, str] = field(default_factory=dict)  # field code -> category code
+    document_types: dict[str, tuple[str, str]] = field(default_factory=dict)  # code -> (category, label)
+
+    def field_exists(self, category: str, code: str) -> bool:
+        return self.fields.get(code) == category
+
+    def document_type_exists(self, category: str, code: str) -> bool:
+        entry = self.document_types.get(code)
+        return entry is not None and entry[0] == category
 
 
 @dataclass(frozen=True)
@@ -120,6 +134,33 @@ DEFAULT_SCHEMA = CategorySchema(
         "succession.will": "Will",
         "succession.executor": "Executor",
         "emergency.contacts": "Emergency contacts",
+    },
+    fields={
+        "identity.pan": "IDENTITY",
+        "identity.aadhaar_ref": "IDENTITY",
+        "property.lawyer_contact": "PROPERTY",
+        "property.nomination_ref": "PROPERTY",
+        "property.address": "PROPERTY",
+        "property.ownership_share": "PROPERTY",
+        "insurance.policy_number": "INSURANCE",
+        "insurance.insurer": "INSURANCE",
+        "insurance.sum_assured": "INSURANCE",
+        "insurance.nominee": "INSURANCE",
+        "banking.nominee_details": "BANKING",
+        "succession.executor": "SUCCESSION",
+        "emergency.contacts": "EMERGENCY",
+    },
+    document_types={
+        "PAN_CARD": ("IDENTITY", "PAN card"),
+        "PROPERTY_INSURANCE_POLICY": ("PROPERTY", "Property insurance policy"),
+        "PROPERTY_VALUATION": ("PROPERTY", "Valuation report"),
+        "PROPERTY_TAX_RECEIPT": ("PROPERTY", "Property tax receipt"),
+        "SALE_DEED": ("PROPERTY", "Sale deed"),
+        "HEALTH_POLICY": ("INSURANCE", "Health insurance policy"),
+        "LIFE_POLICY": ("INSURANCE", "Life insurance policy"),
+        "DEMAT_STATEMENT": ("INVESTMENTS", "Demat statement"),
+        "ITR_ACKNOWLEDGEMENT": ("IDENTITY", "Income tax return acknowledgement"),
+        "WILL": ("SUCCESSION", "Will"),
     },
 )
 

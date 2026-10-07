@@ -93,4 +93,5 @@ def _json(data: dict[str, str]) -> str:
 JOBS: list[Job] = [
     Job("partitions.ensure", timedelta(hours=6)),
     Job("families.expire_invitations", timedelta(hours=1)),
+    Job("grants.sweep", timedelta(minutes=10)),
 ]

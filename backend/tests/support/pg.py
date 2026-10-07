@@ -35,6 +35,7 @@ SEEDED_TABLES = frozenset(
         "partner_tiers",
         "partner_agreement_templates",
         "partner_onboarding_templates",
+        "partner_purposes",
     }
 )
 
@@ -223,5 +224,6 @@ async def truncate_all(cluster: PgCluster) -> None:
             # Seeds have no creating admin; anything a test created through the admin API does.
             await conn.execute("DELETE FROM partner_tiers WHERE created_by_admin IS NOT NULL")
             await conn.execute("DELETE FROM partner_agreement_templates WHERE created_by_admin IS NOT NULL")
+            await conn.execute("DELETE FROM partner_purposes WHERE created_by_admin IS NOT NULL")
     finally:
         await conn.close()

@@ -13,47 +13,7 @@ globalThis.crypto = require('crypto').webcrypto;
 globalThis.btoa = (s) => Buffer.from(s, 'binary').toString('base64');
 globalThis.atob = (s) => Buffer.from(s, 'base64').toString('binary');
 
-function fakeIndexedDb() {
-  const stores = new Map();
-  const later = (fn) => setTimeout(fn, 0);
-  return {
-    open() {
-      const request = {};
-      later(() => {
-        const db = {
-          createObjectStore: (name) => stores.set(name, new Map()),
-          transaction(name) {
-            const tx = {};
-            const data = stores.get(name);
-            tx.objectStore = () => ({
-              put(value, key) {
-                data.set(key, value);
-                later(() => tx.oncomplete && tx.oncomplete());
-                return {};
-              },
-              get(key) {
-                const r = { result: data.get(key) };
-                later(() => tx.oncomplete && tx.oncomplete());
-                return r;
-              },
-              delete(key) {
-                data.delete(key);
-                later(() => tx.oncomplete && tx.oncomplete());
-                return {};
-              },
-            });
-            return tx;
-          },
-          close() {},
-        };
-        request.result = db;
-        if (!stores.size && request.onupgradeneeded) request.onupgradeneeded();
-        request.onsuccess();
-      });
-      return request;
-    },
-  };
-}
+const { fakeIndexedDb } = require('./fake_idb.cjs');
 
 async function signedSample(userId, forceP256) {
   const subtle = globalThis.crypto.subtle;

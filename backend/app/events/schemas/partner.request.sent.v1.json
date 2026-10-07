@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.request.sent v1",
+  "description": "A request was sent to the family. Consumers: core notification, projections, dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "from_status",
+    "to_status"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "DRAFT",
+            "SENT",
+            "VIEWED",
+            "PARTIALLY_COMPLETED",
+            "SUBMITTED",
+            "REVIEWED",
+            "ACCEPTED",
+            "NEEDS_CLARIFICATION",
+            "CLOSED",
+            "CANCELLED"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "to_status": {
+      "enum": [
+        "DRAFT",
+        "SENT",
+        "VIEWED",
+        "PARTIALLY_COMPLETED",
+        "SUBMITTED",
+        "REVIEWED",
+        "ACCEPTED",
+        "NEEDS_CLARIFICATION",
+        "CLOSED",
+        "CANCELLED"
+      ]
+    }
+  }
+}

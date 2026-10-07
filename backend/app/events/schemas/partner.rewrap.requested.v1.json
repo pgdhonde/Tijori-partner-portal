@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.rewrap.requested v1",
+  "description": "A share must be re-wrapped for a recipient's new device. Consumers: core notification to the family app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rewrap_id",
+    "status"
+  ],
+  "properties": {
+    "rewrap_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "REQUIRES_REAPPROVAL"
+      ]
+    }
+  }
+}

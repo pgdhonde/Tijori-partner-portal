@@ -6,8 +6,8 @@
 // *use* them, but nothing can read their bytes, and they never leave the browser. Only public keys
 // (raw encoding, base64url) and signatures are handed to Dart and the server.
 //
-// HPKE decryption of shares (M4) is added with the vendored @hpke bundle; this file covers key
-// generation, storage, signing and fingerprints.
+// It also opens shares (M4): HPKE base-mode unwrap and AES-256-GCM decryption, implemented on
+// WebCrypto so the private key is used in place and the data key never leaves this file.
 (function () {
   'use strict';
 
@@ -159,5 +159,114 @@
     return !!record && !record.enc.privateKey.extractable && !record.sig.privateKey.extractable;
   }
 
-  globalThis.tjKeys = Object.freeze({ generate, load, sign, remove, fingerprintOf, nonExtractable, preferredSuite });
+  // ---------------------------------------------------------------- share decryption (T-102)
+  //
+  // HPKE base mode (RFC 9180) open, on WebCrypto primitives only: the device's private key stays a
+  // non-extractable CryptoKey (deriveBits), the unwrapped data key is imported non-extractable and
+  // never returned. Suites (design §8.2): DHKEM(X25519|P-256, HKDF-SHA256), HKDF-SHA256, AES-256-GCM.
+
+  const KEM_IDS = { [SUITE_25519]: 0x0020, [SUITE_P256]: 0x0010 };
+  const utf8 = (s) => new TextEncoder().encode(s);
+
+  function concat(...parts) {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  }
+
+  const i2osp = (value, length) => {
+    const out = new Uint8Array(length);
+    for (let i = length - 1, v = value; i >= 0; i--, v >>>= 8) out[i] = v & 0xff;
+    return out;
+  };
+
+  async function hmac(key, data) {
+    const k = await subtle.importKey('raw', key.length ? key : new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await subtle.sign('HMAC', k, data));
+  }
+
+  async function labeledExtract(suiteId, salt, label, ikm) {
+    return hmac(salt, concat(utf8('HPKE-v1'), suiteId, utf8(label), ikm));
+  }
+
+  async function labeledExpand(suiteId, prk, label, info, length) {
+    // L <= 32 here (key 32, nonce 12, secret 32): HKDF-Expand needs a single block.
+    const block = await hmac(prk, concat(i2osp(length, 2), utf8('HPKE-v1'), suiteId, utf8(label), info, new Uint8Array([1])));
+    return block.slice(0, length);
+  }
+
+  async function hpkeOpen(record, enc, ciphertext, info, aad) {
+    const kemId = KEM_IDS[record.suite];
+    if (!kemId) throw new Error('unsupported suite');
+    const kemSuite = concat(utf8('KEM'), i2osp(kemId, 2));
+    const pkE = await subtle.importKey('raw', enc, algorithms(record.suite).enc, true, []);
+    const dh = new Uint8Array(await subtle.deriveBits({ ...algorithms(record.suite).enc, public: pkE }, record.enc.privateKey, 256));
+    const pkRm = await exportPublic(record.enc.publicKey);
+    const eaePrk = await labeledExtract(kemSuite, new Uint8Array(0), 'eae_prk', dh);
+    const shared = await labeledExpand(kemSuite, eaePrk, 'shared_secret', concat(enc, pkRm), 32);
+
+    const suiteId = concat(utf8('HPKE'), i2osp(kemId, 2), i2osp(0x0001, 2), i2osp(0x0002, 2));
+    const pskIdHash = await labeledExtract(suiteId, new Uint8Array(0), 'psk_id_hash', new Uint8Array(0));
+    const infoHash = await labeledExtract(suiteId, new Uint8Array(0), 'info_hash', info);
+    const context = concat(new Uint8Array([0]), pskIdHash, infoHash);
+    const secret = await labeledExtract(suiteId, shared, 'secret', new Uint8Array(0));
+    const key = await labeledExpand(suiteId, secret, 'key', context, 32);
+    const nonce = await labeledExpand(suiteId, secret, 'base_nonce', context, 12); // sequence 0
+    const aeadKey = await subtle.importKey('raw', key, { name: 'AES-GCM' }, false, ['decrypt']);
+    return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: aad }, aeadKey, ciphertext));
+  }
+
+  // wrapped: {suite, hpke_enc, wrapped_dek, hpke_info, aad} from GET /partner/shares/{id}/key;
+  // content: {nonce, aad, ciphertext} with aad the canonical content AAD (design §8.4), all base64url.
+  // Returns the plaintext as base64url. Throws on any mismatch (wrong key, tampered data, wrong AAD).
+  async function decryptShare(userId, wrapped, content) {
+    const record = await withStore('readonly', (store) => store.get(userId));
+    if (!record) throw new Error('no device key on this browser');
+    if (record.suite !== wrapped.suite) throw new Error('this share was wrapped for another kind of key');
+    let dekBytes = await hpkeOpen(
+      record,
+      fromB64url(wrapped.hpke_enc),
+      fromB64url(wrapped.wrapped_dek),
+      fromB64url(wrapped.hpke_info),
+      utf8(wrapped.aad),
+    );
+    const dek = await subtle.importKey('raw', dekBytes, { name: 'AES-GCM' }, false, ['decrypt']);
+    dekBytes.fill(0);
+    dekBytes = null;
+    const plaintext = await subtle.decrypt(
+      { name: 'AES-GCM', iv: fromB64url(content.nonce), additionalData: fromB64url(content.aad) },
+      dek,
+      fromB64url(content.ciphertext),
+    );
+    return b64url(plaintext);
+  }
+
+  // Signature check with a public key the caller verified out of band (manifest issuer key).
+  async function verify(suite, sigPublicB64, messageB64, signatureB64) {
+    const alg = algorithms(suite);
+    const key = await subtle.importKey('raw', fromB64url(sigPublicB64), alg.sig, false, ['verify']);
+    return subtle.verify(alg.sign, key, fromB64url(signatureB64), fromB64url(messageB64));
+  }
+
+  async function sha256Hex(b64) {
+    const digest = new Uint8Array(await subtle.digest('SHA-256', fromB64url(b64)));
+    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  globalThis.tjKeys = Object.freeze({
+    generate,
+    load,
+    sign,
+    remove,
+    fingerprintOf,
+    nonExtractable,
+    preferredSuite,
+    decryptShare,
+    verify,
+    sha256Hex,
+  });
 })();

@@ -102,9 +102,9 @@ void main() {
         tester,
         const TjStatusChip(kind: StatusKind.grant, code: 'REVOKED'),
       );
-      expect(find.text('Revoked by family'), findsOneWidget);
+      expect(find.text('Revoked'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Status: Revoked by family'),
+        find.bySemanticsLabel('Status: Revoked'),
         findsOneWidget,
       );
     });

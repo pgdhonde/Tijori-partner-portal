@@ -1,3 +1,6 @@
+import 'dart:js_interop';
+import 'dart:typed_data';
+
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
@@ -35,4 +38,19 @@ void clearUrlFragment() {
     '',
     '${location.pathname}${location.search}',
   );
+}
+
+/// Saves decrypted bytes as a file the user downloads (only when the grant
+/// allows DOWNLOAD). The object URL is revoked straight after the click.
+void saveBytes(String filename, List<int> bytes, String mediaType) {
+  final blob = web.Blob(
+    [Uint8List.fromList(bytes).toJS].toJS,
+    web.BlobPropertyBag(type: mediaType),
+  );
+  final url = web.URL.createObjectURL(blob);
+  web.HTMLAnchorElement()
+    ..href = url
+    ..download = filename
+    ..click();
+  web.URL.revokeObjectURL(url);
 }

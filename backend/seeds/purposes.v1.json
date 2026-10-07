@@ -1,0 +1,89 @@
+{
+  "$comment": "Controlled purpose taxonomy (T-085, REQ-PRIV-004, design \u00a79.3). Seeded by migration 0013 as version 1; changes are new versions through the admin API. allowed_partner_types null means every type.",
+  "purposes": [
+    {
+      "id": "69e60b03-9b4e-501b-9174-5bb480548040",
+      "code": "TAX_FILING",
+      "label": "Tax filing",
+      "description": "Preparing and filing income tax returns.",
+      "allowed_partner_types": [
+        "CHARTERED_ACCOUNTANT"
+      ],
+      "max_duration_days": 90
+    },
+    {
+      "id": "4c987e37-f6ac-5dbc-a82c-b5ddaf2dda69",
+      "code": "INSURANCE_CLAIM",
+      "label": "Insurance claim",
+      "description": "Filing or following up an insurance claim.",
+      "allowed_partner_types": [
+        "INSURANCE_ADVISOR"
+      ],
+      "max_duration_days": 180
+    },
+    {
+      "id": "2e03d200-591e-5a24-8567-27448094cec7",
+      "code": "ESTATE_PLANNING",
+      "label": "Estate planning",
+      "description": "Wills, nominations and succession planning.",
+      "allowed_partner_types": [
+        "LAWYER",
+        "WEALTH_MANAGER",
+        "FAMILY_OFFICE"
+      ],
+      "max_duration_days": 180
+    },
+    {
+      "id": "f80d77dc-0359-56cb-8319-2421e65ad558",
+      "code": "READINESS_REVIEW",
+      "label": "Readiness review",
+      "description": "Reviewing how complete and current the family's records are.",
+      "allowed_partner_types": null,
+      "max_duration_days": 30
+    },
+    {
+      "id": "7e8aaebd-2cb9-5718-acf7-07607add8d10",
+      "code": "PROPERTY_TRANSACTION",
+      "label": "Property transaction",
+      "description": "Buying, selling or transferring property.",
+      "allowed_partner_types": [
+        "LAWYER",
+        "ESTATE_AGENT",
+        "PROPERTY_CONSULTANT"
+      ],
+      "max_duration_days": 180
+    },
+    {
+      "id": "020447f9-cb2a-5681-991b-b141f0373160",
+      "code": "LEGAL_ADVICE",
+      "label": "Legal advice",
+      "description": "Advice on a specific legal matter.",
+      "allowed_partner_types": [
+        "LAWYER"
+      ],
+      "max_duration_days": 90
+    },
+    {
+      "id": "62e21bd1-f7a2-5ef4-a17b-2078cf8804a3",
+      "code": "ONBOARDING_SUPPORT",
+      "label": "Onboarding support",
+      "description": "Helping the family set up their Tijori vault.",
+      "allowed_partner_types": null,
+      "max_duration_days": 30
+    },
+    {
+      "id": "61e27f25-e156-51fc-9dba-ad0176457969",
+      "code": "INVESTMENT_REVIEW",
+      "label": "Investment review",
+      "description": "Reviewing investments and nominations.",
+      "allowed_partner_types": [
+        "WEALTH_MANAGER",
+        "INVESTMENT_ADVISOR",
+        "FAMILY_OFFICE",
+        "BANK",
+        "NBFC"
+      ],
+      "max_duration_days": 90
+    }
+  ]
+}

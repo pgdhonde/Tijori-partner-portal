@@ -39,6 +39,72 @@ abstract interface class DeviceKeyStore {
 
   /// Fingerprint computed locally, never taken from the server's word.
   Future<String> fingerprintOf(String suite, String encB64, String sigB64);
+
+  /// Opens a share in the browser (T-102): HPKE-unwraps the data key with
+  /// this device's private key and decrypts [content]. Neither key ever
+  /// reaches Dart; only the plaintext does, to be rendered. Throws when the
+  /// wrapped key, AAD or ciphertext do not match.
+  Future<List<int>> decryptShare(
+    String userId,
+    WrappedShareKey wrapped,
+    ShareContent content,
+  );
+
+  /// SHA-256 of base64url bytes, as lowercase hex (ciphertext integrity).
+  Future<String> sha256Hex(String b64);
+}
+
+/// The wrapped data key the server releases for one device key.
+class WrappedShareKey {
+  const WrappedShareKey({
+    required this.suite,
+    required this.hpkeEnc,
+    required this.wrappedDek,
+    required this.hpkeInfo,
+    required this.aad,
+  });
+
+  factory WrappedShareKey.fromJson(Map<String, dynamic> json) =>
+      WrappedShareKey(
+        suite: json['suite'] as String,
+        hpkeEnc: json['hpke_enc'] as String,
+        wrappedDek: json['wrapped_dek'] as String,
+        hpkeInfo: json['hpke_info'] as String,
+        aad: json['aad'] as String,
+      );
+
+  final String suite;
+  final String hpkeEnc;
+  final String wrappedDek;
+  final String hpkeInfo;
+  final String aad;
+
+  Map<String, String> toJson() => {
+    'suite': suite,
+    'hpke_enc': hpkeEnc,
+    'wrapped_dek': wrappedDek,
+    'hpke_info': hpkeInfo,
+    'aad': aad,
+  };
+}
+
+/// Ciphertext with its nonce and canonical AAD, all base64url.
+class ShareContent {
+  const ShareContent({
+    required this.nonce,
+    required this.aad,
+    required this.ciphertext,
+  });
+
+  final String nonce;
+  final String aad;
+  final String ciphertext;
+
+  Map<String, String> toJson() => {
+    'nonce': nonce,
+    'aad': aad,
+    'ciphertext': ciphertext,
+  };
 }
 
 final deviceKeyStoreProvider = Provider<DeviceKeyStore>(

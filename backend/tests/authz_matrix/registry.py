@@ -121,4 +121,37 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ),
     ("GET", "/api/v1/partner/readiness/{link_id}"): Spec("capability", capability="readiness.read"),
     ("GET", "/api/v1/partner/readiness/{link_id}/history"): Spec("capability", capability="readiness.read"),
+    # ---------------------------------------------------------------- M4: consents, grants, shares (T-089-T-098)
+    ("POST", "/api/v1/partner/permissions/request"): Spec("capability", capability="consent.request.create"),
+    ("GET", "/api/v1/partner/permissions/requests"): Spec("capability", capability="consent.request.create"),
+    ("GET", "/api/v1/partner/permissions/requests/{consent_id}"): Spec(
+        "capability", capability="consent.request.create"
+    ),
+    ("POST", "/api/v1/partner/permissions/requests/{consent_id}/cancel"): Spec(
+        "capability", capability="consent.request.create"
+    ),
+    ("GET", "/api/v1/partner/permissions"): Spec("capability", capability="grant.read"),
+    ("GET", "/api/v1/partner/permissions/mine"): Spec("capability", capability="grant.use"),
+    ("GET", "/api/v1/partner/permissions/{grant_id}"): Spec("capability", capability="grant.read"),
+    ("POST", "/api/v1/partner/permissions/{grant_id}/relinquish"): Spec("capability", capability="grant.use"),
+    ("GET", "/api/v1/partner/shares/{share_id}"): Spec("capability", capability="grant.use"),
+    ("GET", "/api/v1/partner/shares/{share_id}/key"): Spec("capability", capability="grant.use"),
+    ("POST", "/api/v1/partner/shares/{share_id}/events"): Spec(
+        "capability", capability="grant.use", body={"event": "VIEWED"}
+    ),
+    ("GET", "/api/v1/partner/documents/shared"): Spec("capability", capability="grant.use"),
+    # ---------------------------------------------------------------- M4: requests (T-086-T-088)
+    ("POST", "/api/v1/partner/requests"): Spec("capability", capability="request.create"),
+    ("GET", "/api/v1/partner/requests"): Spec("capability", capability="request.read"),
+    ("POST", "/api/v1/partner/documents/requests"): Spec("capability", capability="request.create"),
+    ("GET", "/api/v1/partner/documents/requests"): Spec("capability", capability="request.read"),
+    ("GET", "/api/v1/partner/requests/{request_id}"): Spec("capability", capability="request.read"),
+    ("PATCH", "/api/v1/partner/requests/{request_id}"): Spec("capability", capability="request.update"),
+    ("POST", "/api/v1/partner/requests/{request_id}/send"): Spec("capability", capability="request.update"),
+    ("POST", "/api/v1/partner/requests/{request_id}/cancel"): Spec("capability", capability="request.update"),
+    ("POST", "/api/v1/partner/requests/{request_id}/review"): Spec("capability", capability="request.review"),
+    ("POST", "/api/v1/partner/requests/{request_id}/comments"): Spec(
+        "capability", capability="request.update", body={"body": "x"}
+    ),
+    ("GET", "/api/v1/partner/catalog"): Spec("capability", capability="request.read"),
 }

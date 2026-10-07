@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.grant.expiring v1",
+  "description": "A grant expires within 72 h or 24 h. Consumers: notifications (REQ-GRANT-010), dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "grant_id",
+    "recipient_user_id",
+    "window_hours"
+  ],
+  "properties": {
+    "grant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recipient_user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "window_hours": {
+      "enum": [
+        72,
+        24
+      ]
+    }
+  }
+}

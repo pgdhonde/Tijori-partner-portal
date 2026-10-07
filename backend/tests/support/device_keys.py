@@ -35,6 +35,16 @@ class FakeDevice:
         encoding = RAW if self.suite == "TJ-SHARE-v1" else UNCOMPRESSED
         return bytes(key.public_key().public_bytes(*encoding))
 
+    def enc_private_bytes(self) -> bytes:
+        """The private encryption key, for the reference partner client only (never leaves tests)."""
+        if self.suite == "TJ-SHARE-v1":
+            return bytes(
+                self._enc.private_bytes(
+                    serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+                )
+            )
+        return bytes(self._enc.private_numbers().private_value.to_bytes(32, "big"))
+
     @property
     def enc_public_key(self) -> str:
         return cv.b64url(self._public(self._enc))

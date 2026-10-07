@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-06 (M3). Backend: 602 tests pass (91.8% coverage), including the authorisation matrix over every partner route. Frontend: 65 tests pass; the web build compiles. Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 committed (`302e500`); M3 not committed yet.
+Last updated 2026-10-06 (M4). Backend: 653 tests pass (92% coverage), including the authorisation matrix over every partner route and the zero-knowledge round trip against a reference customer client. Frontend: 76 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`); M4 not committed yet.
 
 **M0: foundation**
 
@@ -180,7 +180,7 @@ Last updated 2026-10-06 (M3). Backend: 602 tests pass (91.8% coverage), includin
 | Task | Status | Notes |
 |---|---|---|
 | T-070 | Done | Links: encrypted invitation contact with a blind index, consent record (scope, approver, approval ref), 30-day expiry. Snapshots, readiness history and checklist tables. Customer RLS by family; customer DB role gets column-level grants only; worker system read policy. Link state machine with a full transition-table test. |
-| T-071 | Done (deviation) | Partner invitations: idempotent, rate-limited, tier-limited, no enumeration. Customer API `/app/partner-links` (list, claim, accept with scope, decline, pause, resume, end) with core-issued token verification (`aud=customer`, family from the token, approver role and sign-in within the last 5 minutes for decisions). **Deviation:** families are addressed by link ID (`lnk_…`), not core family ID. **Pending:** revocation on link end (T-095). |
+| T-071 | Done (deviation) | Partner invitations: idempotent, rate-limited, tier-limited, no enumeration. Customer API `/app/partner-links` (list, claim, accept with scope, decline, pause, resume, end) with core-issued token verification (`aud=customer`, family from the token, approver role and sign-in within the last 5 minutes for decisions). **Deviation:** families are addressed by link ID (`lnk_…`), not core family ID. Revocation on link end is done in T-095. |
 | T-072 | Done | Projection consumers for `partner.link.*`, `core.family.*` and `core.readiness.updated`. Facts are re-fetched from the core port; profile versions and readiness `computed_at` are guarded; data outside the summary scope is stored as NULL; full rebuild. Lag SLO in staging is pending (no staging yet). |
 | T-073 | Done | List with visibility semi-join first, filters, search (name and contact only, trigram), signed keyset cursors, `redacted[]`. **Pending:** perf test on 100k links (T-133). |
 | T-074 | Done | Allow-list summary model (`extra=forbid`); a test asserts no vault-like fields. A pending, paused or ended link returns 404. |
@@ -193,6 +193,32 @@ Last updated 2026-10-06 (M3). Backend: 602 tests pass (91.8% coverage), includin
 | T-081 | Done | Family detail: Overview, Readiness, Checklist and Activity tabs (later-phase tabs hidden), deep links `/families/:id/:tab`, advisor reassignment. "Request missing information" pre-selects item codes and routes to `/requests` (the request composer is T-100). |
 
 The dev stack seeds three demo families into the fake core on every start and links them to the demo organisation once (`scripts/dev_families.py`).
+
+**M4: requests, consent, grants and zero-knowledge sharing**
+
+| Task | Status | Notes |
+|---|---|---|
+| T-085 | Done | Versioned purposes seeded from `seeds/purposes.v1.json` (8 purposes, partner-type allow-lists, maximum durations). Durations 24 h / 7 d / 30 d / 90 d / custom ≤ 365 d; `UNTIL_CASE_COMPLETION` is refused until cases exist. |
+| T-086 | Done (deviation) | Requests: create/list/get, schema-code validation, future due date, open-request cap (25 per family per organisation), plain-text limits, per-organisation numbers `REQ-YYYY-NNNNNN`, Idempotency-Key. **Deviation:** the draft stores its consent options (`consent_options` column), used at send. `linked_case_id` is refused until cases exist. |
+| T-087 | Done | State machine (design §15.4) with an event per transition. Send creates the consent request in the same transaction. PATCH with If-Match (428 without, 409 on mismatch). Review with per-item decisions (a comment is required to ask for clarification). Cancel withdraws a pending consent. Comments from both sides. |
+| T-088 | Done | `/partner/documents/requests` forces DOCUMENT items; document type and period validated; closing needs every item accepted or waived and never revokes grants. |
+| T-089 | Done | `POST /partner/permissions/request`: visible link, 5 per user per family per day (fail closed), purpose and duration caps, scope shape and schema codes, P1 permission types (DOWNLOAD implies VIEW), recipients need `grant.use` and an active device key, BROAD_SCOPE warning, 14-day unanswered expiry. List, get and cancel. |
+| T-090 | Done | Customer `GET /app/partner-consent-requests[/{id}]` with organisation, purpose label, items, the `lnk_…` family reference to bind into manifests, and every recipient's active public keys with endorsements. |
+| T-091 | Done (deviation) | Prepare (inline ≤ 64 KiB or presigned S3 upload) and one-transaction decision: subset-only approval and narrowing, shorten-only duration, manifest bindings, ciphertext length (S3 HEAD), HPKE `info` byte equality, a wrap for every active recipient key, grants per scope × recipient × type, share links, history, audit and events. **Deviation:** HPKE `info` binds the consent item (design §8.4). |
+| T-092 | Done | Live grant evaluation with the database clock, ancestor-or-self coverage, recipient-bound; errors deny. |
+| T-093 | Done | Sweep job every 10 min: display status, EXPIRED once, 72 h and 24 h warnings once (unique index), unanswered consents expire. Access never depends on the sweep (tested by expiring a grant with no sweep). |
+| T-094 | Done | Share metadata and key release with `no-store`. 404 to anyone without a grant on the share; 403 with the reason to the recipient; a live database re-check before release; the key must belong to the caller and this session's device; binding mismatches return 404 and audit `share.integrity_failure`. Client events VIEWED / DOWNLOADED (DOWNLOAD grant only) / DECRYPT_FAILED. |
+| T-095 | Done | Customer revoke (a grant and its siblings, or a whole consent) and partner relinquish: wrapped keys revoked in the same transaction, so the next key request fails. Link ended, organisation terminated and recipient deactivated revoke grants and cancel pending consents; a revoked key loses its wrapped keys. |
+| T-096 | Done | Re-wrap queue on a newly active key: `PENDING` for cross-signed keys, `REQUIRES_REAPPROVAL` for admin-attested ones. Customer list, complete (same binding checks) and reject. A new device sees "Pending delivery" (`KEY_NOT_AUTHORISED`) until delivered. |
+| T-097 | Done | Customer `GET /app/partner-requests[/{id}]` (drafts hidden), viewed, respond (the share must belong to this family and this request's consent, otherwise 404), partial and full completion, comments. |
+| T-098 | Done | `GET /partner/permissions` (grant.read, scoped, history kept after a link ends), `/permissions/mine`, `/permissions/{id}`, `GET /partner/catalog` for composers. |
+| T-099 | Done | Reference customer client (pyhpke + cryptography) driving the real APIs: full round trip on both suites' code paths, a plaintext and data-key canary scan of every table, tamper matrix, revocation, expiry, link end and re-wrap tests. |
+| T-100 | Done | Requests list (with status filters), family Requests tab, composer (schema pickers, purpose, due date, priority, recipients with active keys, access duration capped by purpose), detail with send, review, close (If-Match, reloads on conflict), cancel and comments. Messages render as plain text. |
+| T-101 | Done | "Ask for access" composer: scope level, permission types, purpose, durations capped by the purpose, recipients; broad requests warned in place and confirmed before sending. |
+| T-102 | Done (deviation) | Viewer: device key check, ciphertext SHA-256, key release, HPKE unwrap and AES-GCM decrypt in `web/js/tj-keys.js` (no vendored library), magic-byte check, text and images rendered without markup, download only with a DOWNLOAD grant, plaintext dropped on close or when the grant ends. **Pending:** manifest signature check (needs the family's signing key from core). |
+| T-103 | Done | Permissions: My access (time left, give up) and, with `grant.read`, the organisation register. |
+
+Known gaps: the family-side approval UI lives in the Tijori customer app (the customer API is complete), and manifest signatures can only be verified once core publishes customers' signing keys.
 
 ---
 

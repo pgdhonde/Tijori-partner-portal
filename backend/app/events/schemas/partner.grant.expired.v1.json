@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.grant.expired v1",
+  "description": "A grant reached its expiry (display sweep; access already stopped). Consumers: projections, notifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "grant_id",
+    "recipient_user_id"
+  ],
+  "properties": {
+    "grant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recipient_user_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

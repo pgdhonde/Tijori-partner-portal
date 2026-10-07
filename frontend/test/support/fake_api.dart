@@ -57,6 +57,11 @@ class FakePartnerApi {
         : jsonDecode(request.body) as Map<String, dynamic>;
     final authed = request.headers['Authorization'] == 'Bearer access-1';
 
+    if (_isM4(path)) {
+      if (!authed) return _problem(401, 'AUTH_REQUIRED');
+      final m4 = _m4(request, path, body);
+      if (m4 != null) return m4;
+    }
     final m2 = _m2(request.method, path, body, authed);
     if (m2 != null) return m2;
     switch ('${request.method} $path') {
@@ -137,6 +142,430 @@ class FakePartnerApi {
     }
     return _problem(404, 'RESOURCE_NOT_FOUND');
   }
+
+  // ------------------------------------------------------ M4 endpoints
+
+  /// Requests, consent requests and grants, in the API's exact shapes.
+  final List<Map<String, dynamic>> requests = [];
+  final List<Map<String, dynamic>> consents = [];
+  final List<Map<String, dynamic>> grants = [];
+  final List<Map<String, dynamic>> shared = [];
+
+  /// Share ID -> metadata; and the error code its requests return, if any
+  /// (PERMISSION_REVOKED on both; KEY_NOT_AUTHORISED on the key only).
+  final Map<String, Map<String, dynamic>> shareMeta = {};
+  final Map<String, String> shareKeyError = {};
+  final List<String> shareEvents = [];
+
+  /// Whether this browser has a registered, active device key.
+  bool deviceKey = false;
+
+  static Map<String, dynamic> scope(
+    String level, {
+    String? category,
+    String? attribute,
+  }) => {
+    'scope_level': level,
+    'category_code': category,
+    'asset_ref': null,
+    'section_code': attribute?.split('.').first,
+    'attribute_code': attribute,
+    'document_ref': null,
+  };
+
+  static Map<String, dynamic> grant(
+    String id, {
+    String status = 'ACTIVE',
+    String type = 'VIEW',
+    String recipient = 'Asha Rao',
+  }) => {
+    'id': id,
+    'family_id': 'lnk_01',
+    'recipient_user_id': 'pus_01',
+    'recipient_name': recipient,
+    'scope': scope('CATEGORY', category: 'PROPERTY'),
+    'permission_type': type,
+    'purpose_code': 'READINESS_REVIEW',
+    'status': status,
+    'start_at': '2026-10-01T00:00:00Z',
+    'expires_at': '2026-10-31T00:00:00Z',
+    'seconds_remaining': status == 'ACTIVE' ? 3 * 86400 + 60 : 0,
+    'revoked_at': status == 'REVOKED' ? '2026-10-06T00:00:00Z' : null,
+    'revoked_reason': status == 'REVOKED' ? 'RELINQUISHED' : null,
+  };
+
+  static Map<String, dynamic> requestItem(
+    String id,
+    String label, {
+    String kind = 'FIELD',
+    String status = 'PENDING',
+    List<String> shares = const [],
+    int position = 0,
+  }) => {
+    'id': id,
+    'position': position,
+    'kind': kind,
+    'field_code': kind == 'FIELD' ? 'property.lawyer_contact' : null,
+    'section_code': kind == 'FIELD' ? 'property' : null,
+    'label': label,
+    'status': status,
+    'document': kind == 'DOCUMENT'
+        ? {
+            'document_type_code': 'SALE_DEED',
+            'period_from': null,
+            'period_to': null,
+            'accepted_formats': ['PDF'],
+            'notes': null,
+          }
+        : null,
+    'responses': [
+      for (final s in shares)
+        {'share_id': s, 'responded_at': '2026-10-06T09:00:00Z'},
+    ],
+  };
+
+  Map<String, dynamic> addRequest(
+    String id, {
+    String status = 'DRAFT',
+    List<Map<String, dynamic>>? items,
+  }) {
+    final r = <String, dynamic>{
+      'id': id,
+      'request_no': 'REQ-2026-00000${requests.length + 1}',
+      'family_id': 'lnk_01',
+      'kind': 'INFORMATION',
+      'category_code': 'PROPERTY',
+      'asset_ref': null,
+      'purpose_code': 'READINESS_REVIEW',
+      'purpose_detail': null,
+      'due_at': '2026-10-20T00:00:00Z',
+      'priority': 'NORMAL',
+      'message': 'Please share <b>this</b>',
+      'status': status,
+      'consent_request_id': status == 'DRAFT' ? null : 'pcr_01',
+      'created_by': 'pus_01',
+      'assigned_to': null,
+      'created_at': '2026-10-06T08:00:00Z',
+      'sent_at': null,
+      'viewed_at': null,
+      'closed_at': null,
+      'version': 1,
+      'items': items ?? [requestItem('rqi_01', 'Lawyer')],
+      'comments': <Object>[],
+    };
+    requests.add(r);
+    return r;
+  }
+
+  Map<String, dynamic> _summary(Map<String, dynamic> r) {
+    final items = r['items'] as List<dynamic>;
+    return {
+      'id': r['id'],
+      'request_no': r['request_no'],
+      'family_id': r['family_id'],
+      'kind': r['kind'],
+      'category_code': r['category_code'],
+      'status': r['status'],
+      'priority': r['priority'],
+      'due_at': r['due_at'],
+      'items_total': items.length,
+      'items_done': items
+          .where(
+            (i) => const {
+              'ACCEPTED',
+              'WAIVED',
+            }.contains((i as Map<String, dynamic>)['status']),
+          )
+          .length,
+      'created_at': r['created_at'],
+    };
+  }
+
+  static const Map<String, dynamic> catalog = {
+    'schema_version': 'cat-schema-2026.09',
+    'categories': [
+      {'code': 'PROPERTY', 'label': 'Property'},
+      {'code': 'INSURANCE', 'label': 'Insurance'},
+    ],
+    'fields': [
+      {
+        'code': 'property.lawyer_contact',
+        'label': 'Lawyer',
+        'category_code': 'PROPERTY',
+      },
+      {
+        'code': 'property.address',
+        'label': 'Address',
+        'category_code': 'PROPERTY',
+      },
+    ],
+    'document_types': [
+      {'code': 'SALE_DEED', 'label': 'Sale deed', 'category_code': 'PROPERTY'},
+    ],
+    'purposes': [
+      {
+        'code': 'READINESS_REVIEW',
+        'label': 'Readiness review',
+        'description': 'Help the family get ready.',
+        'max_duration_days': 30,
+      },
+      {
+        'code': 'TAX_FILING',
+        'label': 'Tax filing',
+        'description': 'File returns.',
+        'max_duration_days': 90,
+      },
+    ],
+    'durations': ['24H', '7D', '30D', '90D', 'CUSTOM'],
+  };
+
+  static bool _isM4(String path) => const [
+    '/catalog',
+    '/requests',
+    '/permissions',
+    '/documents/shared',
+    '/shares/',
+  ].any(path.startsWith);
+
+  http.Response? _m4(
+    http.Request request,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    final method = request.method;
+    final query = request.url.queryParameters;
+    if (method == 'PATCH') return _patchRequest(path, body, request.headers);
+    if (method == 'GET' && path == '/catalog') return _json(catalog);
+    if (path == '/requests' && method == 'GET') {
+      return _json({
+        'data': [
+          for (final r in requests)
+            if ((query['status'] == null || r['status'] == query['status']) &&
+                (query['family_id'] == null ||
+                    r['family_id'] == query['family_id']))
+              _summary(r),
+        ],
+      });
+    }
+    if (path == '/requests' && method == 'POST') {
+      final r = addRequest('irq_${requests.length + 1}');
+      r['family_id'] = body['family_id'];
+      r['message'] = body['message'];
+      r['items'] = [
+        for (final (n, i) in (body['items'] as List<dynamic>).indexed)
+          requestItem(
+            'rqi_new_$n',
+            (i as Map<String, dynamic>)['kind'] == 'FIELD'
+                ? 'Lawyer'
+                : 'Sale deed',
+            kind: i['kind'] as String,
+            position: n,
+          ),
+      ];
+      return _json(r, status: 201);
+    }
+    final m = RegExp(r'^/requests/(\w+)(?:/(\w+))?$').firstMatch(path);
+    if (m != null) return _requestAction(method, m.group(1)!, m.group(2), body);
+    if (method == 'POST' && path == '/permissions/request') {
+      return _json(_consent(body), status: 201);
+    }
+    if (method == 'GET' && path == '/permissions/requests') {
+      return _json({'data': consents});
+    }
+    if (method == 'GET' &&
+        (path == '/permissions/mine' || path == '/permissions')) {
+      return _json({'data': grants});
+    }
+    final relinquish = RegExp(
+      r'^/permissions/(\w+)/relinquish$',
+    ).firstMatch(path);
+    if (method == 'POST' && relinquish != null) {
+      final i = grants.indexWhere((x) => x['id'] == relinquish.group(1));
+      grants[i] = grant(grants[i]['id'] as String, status: 'REVOKED');
+      return http.Response('', 204);
+    }
+    if (method == 'GET' && path == '/documents/shared') {
+      return _json({'data': shared});
+    }
+    final share = RegExp(r'^/shares/(\w+)(/key|/events)?$').firstMatch(path);
+    if (share != null) return _share(share.group(1)!, share.group(2), body);
+    return null;
+  }
+
+  http.Response _requestAction(
+    String method,
+    String id,
+    String? action,
+    Map<String, dynamic> body,
+  ) {
+    final r = requests.where((x) => x['id'] == id).firstOrNull;
+    if (r == null) return _problem(404, 'RESOURCE_NOT_FOUND');
+    final items = (r['items'] as List<dynamic>).cast<Map<String, dynamic>>();
+    void move(String status) {
+      r['status'] = status;
+      r['version'] = (r['version'] as int) + 1;
+    }
+
+    switch ((method, action)) {
+      case ('GET', null):
+        break;
+      case ('POST', 'send'):
+        if (r['status'] != 'DRAFT') return _problem(409, 'CONFLICT_STATE');
+        move('SENT');
+        r['consent_request_id'] = 'pcr_01';
+      case ('POST', 'cancel'):
+        move('CANCELLED');
+      case ('POST', 'comments'):
+        final comments = r['comments'] as List<dynamic>;
+        comments.add({
+          'id': 'c${comments.length}',
+          'item_id': null,
+          'author_type': 'PARTNER_USER',
+          'author_name': 'Asha Rao',
+          'body': body['body'],
+          'created_at': '2026-10-06T10:00:00Z',
+        });
+      case ('POST', 'review'):
+        for (final d
+            in (body['items'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+          if (d['decision'] == 'NEEDS_CLARIFICATION' && d['comment'] == null) {
+            return _problem(422, 'VALIDATION_FAILED', field: 'items.0.comment');
+          }
+          items.firstWhere((i) => i['id'] == d['item_id'])['status'] =
+              d['decision'];
+        }
+        final statuses = {for (final i in items) i['status']};
+        move(
+          statuses.every((s) => s == 'ACCEPTED' || s == 'WAIVED')
+              ? 'ACCEPTED'
+              : statuses.contains('NEEDS_CLARIFICATION')
+              ? 'NEEDS_CLARIFICATION'
+              : 'REVIEWED',
+        );
+      default:
+        return _problem(404, 'RESOURCE_NOT_FOUND');
+    }
+    return _json(r);
+  }
+
+  http.Response _patchRequest(
+    String path,
+    Map<String, dynamic> body,
+    Map<String, String> headers,
+  ) {
+    final id = path.split('/').last;
+    final r = requests.where((x) => x['id'] == id).firstOrNull;
+    if (r == null) return _problem(404, 'RESOURCE_NOT_FOUND');
+    final match = headers['If-Match'] ?? headers['if-match'];
+    if (match == null) return _problem(428, 'PRECONDITION_REQUIRED');
+    if (match != '"${r['version']}"') return _problem(409, 'CONFLICT_VERSION');
+    if (body['status'] == 'CLOSED') r['status'] = 'CLOSED';
+    r['version'] = (r['version'] as int) + 1;
+    return _json(r);
+  }
+
+  Map<String, dynamic> _consent(Map<String, dynamic> body) {
+    final items = (body['items'] as List<dynamic>).cast<Map<String, dynamic>>();
+    final c = <String, dynamic>{
+      'id': 'pcr_${consents.length + 1}',
+      'family_id': body['family_id'],
+      'status': 'PENDING',
+      'purpose_code': body['purpose_code'],
+      'purpose_detail': body['purpose_detail'],
+      'duration_type': body['duration_type'],
+      'requested_expires_at': '2026-10-13T00:00:00Z',
+      'expires_at': '2026-10-20T00:00:00Z',
+      'items': [
+        for (final i in items)
+          {
+            ...scope(
+              i['scope_level'] as String,
+              category: i['category_code'] as String?,
+              attribute: i['attribute_code'] as String?,
+            ),
+            'id': 'pci_1',
+            'permission_types': i['permission_types'],
+            'decision': 'PENDING',
+          },
+      ],
+      'recipients': body['recipients'],
+      'warnings': [
+        if (const {'FAMILY', 'CATEGORY'}.contains(items.first['scope_level']))
+          'BROAD_SCOPE',
+      ],
+      'created_at': '2026-10-06T08:00:00Z',
+      'decided_at': null,
+    };
+    consents.add(c);
+    return c;
+  }
+
+  http.Response _share(String id, String? sub, Map<String, dynamic> body) {
+    if (sub == '/events') {
+      shareEvents.add('$id ${body['event']}');
+      return http.Response('', 204);
+    }
+    final error = shareKeyError[id];
+    if (error != null && (sub == '/key' || error != 'KEY_NOT_AUTHORISED')) {
+      return _problem(403, error);
+    }
+    if (sub == '/key') {
+      return _json({
+        'share_id': id,
+        'key_id': 'key_01',
+        'suite': 'TJ-SHARE-v1',
+        'hpke_enc': 'ZW5j',
+        'wrapped_dek': 'ZGVr',
+        'hpke_info': 'aW5mbw',
+        'aad': id,
+      });
+    }
+    final meta = shareMeta[id];
+    return meta == null ? _problem(404, 'RESOURCE_NOT_FOUND') : _json(meta);
+  }
+
+  static Map<String, dynamic> shareMetaFor(
+    String id, {
+    String mediaType = 'text/plain',
+    bool download = false,
+  }) => {
+    'share_id': id,
+    'family_id': 'lnk_01',
+    'object_kind': 'DOCUMENT',
+    'media_type': mediaType,
+    'crypto_version': 'TJ-SHARE-v1',
+    'manifest': {
+      'crypto_version': 'TJ-SHARE-v1',
+      'share_id': id,
+      'family_id': 'lnk_01',
+      'object_kind': 'DOCUMENT',
+      'object_ref': 'vault:doc:1',
+      'schema_version': 'cat-schema-2026.09',
+    },
+    'manifest_sig': 'c2ln',
+    'content': {
+      'nonce': 'bm9uY2U',
+      'tag': 'dGFn',
+      'length': 20,
+      'sha256': 'fake-sha',
+      'storage': 'INLINE',
+    },
+    'ciphertext_url': null,
+    'ciphertext_url_expires_in': null,
+    'inline_ciphertext': 'Y2lwaGVy',
+    'download_allowed': download,
+    'expires_at': '2099-01-01T00:00:00Z',
+  };
+
+  static Map<String, dynamic> sharedDoc(String id) => {
+    'share_id': id,
+    'family_id': 'lnk_01',
+    'object_kind': 'DOCUMENT',
+    'media_type': 'text/plain',
+    'created_at': '2026-10-06T08:00:00Z',
+    'expires_at': '2026-10-31T00:00:00Z',
+    'manifest_sig': 'c2ln',
+  };
 
   // ------------------------------------------------------ M3 endpoints
 
@@ -451,7 +880,28 @@ class FakePartnerApi {
       case 'GET /organisation/teams':
         return _json({'data': <Object>[]});
       case 'GET /keys':
-        return _json({'data': <Object>[]});
+        return _json({
+          'data': [
+            if (deviceKey)
+              {
+                'id': 'key_01',
+                'device_id': 'dev_01',
+                'device_label': 'Chrome on Windows',
+                'suite': 'TJ-SHARE-v1',
+                'enc_public_key': 'ZW5j',
+                'sig_public_key': 'c2ln',
+                'fingerprint': 'ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567',
+                'key_version': 1,
+                'status': 'ACTIVE',
+                'endorsement_type': 'FIRST_DEVICE',
+                'endorsed_by_key_id': null,
+                'created_at': '2026-10-01T00:00:00Z',
+                'activated_at': '2026-10-01T00:00:00Z',
+                'revoked_at': null,
+                'current_device': true,
+              },
+          ],
+        });
     }
     final section = RegExp(r'^/onboarding/sections/(\w+)$').firstMatch(path);
     if (method == 'PATCH' && section != null) {
@@ -619,7 +1069,12 @@ class FakePartnerApi {
         ? _ownerCapabilities
         : [
             'family.read',
+            'request.read',
             'request.create',
+            'request.update',
+            'request.review',
+            'consent.request.create',
+            'grant.use',
             'org.read',
             'readiness.read',
             'checklist.read',

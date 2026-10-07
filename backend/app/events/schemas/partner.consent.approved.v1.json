@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.consent.approved v1",
+  "description": "The family approved every item. Consumers: notifications to recipients, projections, SSE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "consent_request_id",
+    "status"
+  ],
+  "properties": {
+    "consent_request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "PARTIALLY_APPROVED",
+        "DENIED",
+        "EXPIRED",
+        "CANCELLED"
+      ]
+    },
+    "requested_by": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

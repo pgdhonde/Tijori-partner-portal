@@ -245,6 +245,116 @@ void main() {
     );
   });
 
+  test('M4 request, consent, grant and share responses match', () async {
+    final api = FakePartnerApi()
+      ..deviceKey = true
+      ..grants.addAll([
+        FakePartnerApi.grant('pgr_1'),
+        FakePartnerApi.grant('pgr_2', status: 'REVOKED'),
+      ])
+      ..shared.add(FakePartnerApi.sharedDoc('shr_a'))
+      ..shareMeta['shr_a'] = FakePartnerApi.shareMetaFor('shr_a');
+    api.addRequest(
+      'irq_1',
+      status: 'SUBMITTED',
+      items: [
+        FakePartnerApi.requestItem('rqi_a', 'Lawyer', shares: ['shr_a']),
+        FakePartnerApi.requestItem('rqi_b', 'Sale deed', kind: 'DOCUMENT'),
+      ],
+    );
+    conforms(
+      'GET',
+      '/catalog',
+      await call(api, 'GET', '/catalog', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/requests',
+      await call(api, 'GET', '/requests', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/requests/{request_id}',
+      await call(api, 'GET', '/requests/irq_1', headers: auth),
+    );
+    conforms(
+      'POST',
+      '/requests',
+      await call(
+        api,
+        'POST',
+        '/requests',
+        headers: auth,
+        status: 201,
+        body: {
+          'family_id': 'lnk_01',
+          'items': [
+            {'kind': 'FIELD', 'field_code': 'property.lawyer_contact'},
+          ],
+        },
+      ),
+      status: 201,
+    );
+    conforms(
+      'POST',
+      '/requests/{request_id}/comments',
+      await call(
+        api,
+        'POST',
+        '/requests/irq_1/comments',
+        headers: auth,
+        body: {'body': 'Any update?'},
+      ),
+    );
+    conforms(
+      'POST',
+      '/permissions/request',
+      await call(
+        api,
+        'POST',
+        '/permissions/request',
+        headers: auth,
+        status: 201,
+        body: {
+          'family_id': 'lnk_01',
+          'items': [
+            {
+              'scope_level': 'ATTRIBUTE',
+              'category_code': 'PROPERTY',
+              'attribute_code': 'property.lawyer_contact',
+              'permission_types': ['VIEW'],
+            },
+          ],
+          'purpose_code': 'READINESS_REVIEW',
+          'duration_type': '7D',
+          'recipients': ['pus_01'],
+        },
+      ),
+      status: 201,
+    );
+    conforms(
+      'GET',
+      '/permissions/requests',
+      await call(api, 'GET', '/permissions/requests', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/permissions/mine',
+      await call(api, 'GET', '/permissions/mine', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/permissions',
+      await call(api, 'GET', '/permissions', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/documents/shared',
+      await call(api, 'GET', '/documents/shared', headers: auth),
+    );
+    conforms('GET', '/keys', await call(api, 'GET', '/keys', headers: auth));
+  });
+
   test('the contract check itself rejects a wrong shape', () {
     final result = responseSchema('GET', '/api/v1/partner/me', 200).validate({
       'id': 'pus_01',

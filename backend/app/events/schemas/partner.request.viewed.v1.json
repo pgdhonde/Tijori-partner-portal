@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.request.viewed v1",
+  "description": "The family opened a request. Consumers: notifications, projections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "from_status",
+    "to_status"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "DRAFT",
+            "SENT",
+            "VIEWED",
+            "PARTIALLY_COMPLETED",
+            "SUBMITTED",
+            "REVIEWED",
+            "ACCEPTED",
+            "NEEDS_CLARIFICATION",
+            "CLOSED",
+            "CANCELLED"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "to_status": {
+      "enum": [
+        "DRAFT",
+        "SENT",
+        "VIEWED",
+        "PARTIALLY_COMPLETED",
+        "SUBMITTED",
+        "REVIEWED",
+        "ACCEPTED",
+        "NEEDS_CLARIFICATION",
+        "CLOSED",
+        "CANCELLED"
+      ]
+    }
+  }
+}

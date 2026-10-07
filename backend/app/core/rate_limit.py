@@ -66,6 +66,8 @@ POLICIES: dict[str, Policy] = {
         Policy("key_pairing_lookup", 10, 600, fail_closed=True),
         Policy("family_invite_user", 30, 3600, fail_closed=True),
         Policy("customer_link_claim", 10, 600, fail_closed=True),
+        # REQ-CONS-008: at most 5 consent requests per partner user per family per day.
+        Policy("consent_request_user_family", 5, 86_400, fail_closed=True),
         Policy("general_user", 600, 60),
     )
 }

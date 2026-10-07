@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.grant.created v1",
+  "description": "A data grant was created by a family's approval. Consumers: notifications, projections, SSE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "grant_id",
+    "recipient_user_id",
+    "permission_type"
+  ],
+  "properties": {
+    "grant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recipient_user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "permission_type": {
+      "enum": [
+        "VIEW",
+        "DOWNLOAD",
+        "COMMENT",
+        "UPLOAD",
+        "REQUEST",
+        "EDIT"
+      ]
+    }
+  }
+}

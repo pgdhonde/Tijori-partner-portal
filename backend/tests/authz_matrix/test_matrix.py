@@ -180,6 +180,10 @@ _PATH_PREFIXES = {
     "{user_id}": Prefix.USER,
     "{key_id}": Prefix.KEY,
     "{link_id}": Prefix.FAMILY_LINK,
+    "{consent_id}": Prefix.CONSENT,
+    "{grant_id}": Prefix.GRANT,
+    "{share_id}": Prefix.SHARE,
+    "{request_id}": Prefix.REQUEST,
 }
 
 

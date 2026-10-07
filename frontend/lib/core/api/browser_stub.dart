@@ -8,3 +8,5 @@ String? readCookie(String name) => null;
 String? urlFragment() => null;
 
 void clearUrlFragment() {}
+
+void saveBytes(String filename, List<int> bytes, String mediaType) {}
