@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-09 (M6a). Backend: 786 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, the M4b and M5 flows, and the M6a offboarding, termination, audit seal tamper-detection, access-log, retention and DSR tests. Frontend: 100 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (`bd93b76`), M5 (`5d283a1`); M6a not committed yet.
+Last updated 2026-10-09 (M6a). Backend: 786 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, the M4b and M5 flows, and the M6a offboarding, termination, audit seal tamper-detection, access-log, retention and DSR tests. Frontend: 100 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (`bd93b76`), M5 (`5d283a1`), M6a (`5f4699d`).
 
 **M0: foundation**
 
