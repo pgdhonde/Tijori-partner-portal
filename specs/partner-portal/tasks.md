@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-06 (M4). Backend: 653 tests pass (92% coverage), including the authorisation matrix over every partner route and the zero-knowledge round trip against a reference customer client. Frontend: 76 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`); M4 not committed yet.
+Last updated 2026-10-07 (M4b). Backend: 695 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, and the M4b task, notification, live-event and dashboard flows. Frontend: 86 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (the commit after M4).
 
 **M0: foundation**
 
@@ -219,6 +219,18 @@ The dev stack seeds three demo families into the fake core on every start and li
 | T-103 | Done | Permissions: My access (time left, give up) and, with `grant.read`, the organisation register. |
 
 Known gaps: the family-side approval UI lives in the Tijori customer app (the customer API is complete), and manifest signatures can only be verified once core publishes customers' signing keys.
+
+**M4b: tasks, notifications and dashboard**
+
+| Task | Status | Notes |
+|---|---|---|
+| T-105 | Done | Tasks with the §15.7 state machine (reopen within 7 days by owner or creator), If-Match, field-level append-only history, `partner.task.*` events. Only `PARTNER_USER` owners in P1 (others 422). Visible to owner, creator, or anyone who sees the family under `task.read`. |
+| T-106 | Done (deviation) | Notifications for every REQ-NOTIF-001 event plus the three security ones (locked on). Per-event in-app and email preferences; a notification switched off in-app is stored already read. Email queued as deliveries with exponential backoff, FAILED after 6 attempts. Due (24 h) and overdue reminders once each. **Deviation:** templates are a code registry with allow-listed parameters (lint test), not MJML. |
+| T-107 | Done | SSE over fetch with heartbeat, 60 s session re-check, 15-minute lifetime and 503 fallback to polling. `access.revoked` and `session.revoked` are pushed; the share viewer drops plaintext immediately, and the app signs out. Load test (2,000 streams per node) pending T-133. |
+| T-108 | Done (deviation) | Dashboard counters and lists within visibility; widgets without capability omitted, empty ones explicit zeros; 60 s Redis cache keyed with authz versions; `freshness_s`. Snapshot work counters (tasks, requests, grants, permission status) are now maintained by the worker. Revenue widgets wait for M5. **Deviation:** queries run sequentially in one transaction. p95 check pending T-133. |
+| T-109 | Done (deviation) | Versioned rule sets seeded from `seeds/nba-rules.v1.json`, evaluated over snapshot fields only, editable through `/admin/partners/nba-rules` (compliance role). **Deviation:** a bounded JSON condition form instead of CEL. |
+| T-110 | Done | Dashboard screen: tiles only for returned counters, lists with "View all", next-best actions linking to their route, freshness. |
+| T-111 | Done | Tasks list and board with optimistic moves rolled back on 409, task dialog, family Tasks tab, `/tasks/:id` deep links; notification bell with live unread count (60 s polling fallback); Settings › Notifications with security events locked. |
 
 ---
 

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "code": "REVIEW_EXPIRING_ACCESS",
+      "label": "Review access that ends this week",
+      "priority": 10,
+      "when": {"all": [{"field": "expiring_grants", "op": "gt", "value": 0}]},
+      "route": "/compliance/permissions"
+    },
+    {
+      "code": "REQUEST_MISSING_INFORMATION",
+      "label": "Request missing information",
+      "priority": 20,
+      "when": {"all": [
+        {"field": "readiness_overall", "op": "lt", "value": 60},
+        {"field": "missing_info_count", "op": "gt", "value": 0},
+        {"field": "open_requests", "op": "eq", "value": 0}
+      ]},
+      "route": "/families/{family_id}/readiness"
+    },
+    {
+      "code": "FOLLOW_UP_ONBOARDING",
+      "label": "Follow up on onboarding",
+      "priority": 30,
+      "when": {"all": [
+        {"field": "onboarding_stage", "op": "ne", "value": "COMPLETE"},
+        {"field": "onboarding_stage", "op": "not_null"},
+        {"field": "days_since_interaction", "op": "gte", "value": 14}
+      ]},
+      "route": "/families/{family_id}/checklist"
+    },
+    {
+      "code": "FOLLOW_UP_REQUEST",
+      "label": "Follow up on an open request",
+      "priority": 40,
+      "when": {"all": [
+        {"field": "open_requests", "op": "gt", "value": 0},
+        {"field": "days_since_interaction", "op": "gte", "value": 7}
+      ]},
+      "route": "/families/{family_id}/requests"
+    }
+  ]
+}

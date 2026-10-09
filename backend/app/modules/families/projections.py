@@ -69,6 +69,14 @@ def readiness_fields(readiness: ReadinessSnapshot | None, scope: dict[str, Any])
     }
 
 
+async def _refresh_counters(s: AsyncSession, link_id: uuid.UUID) -> None:
+    """Work counters and next-best action depend on readiness too (T-109)."""
+    from app.modules.dashboard.counters import refresh_counters  # noqa: PLC0415 - avoids an import cycle
+
+    await s.flush()
+    await refresh_counters(s, link_id)
+
+
 class SnapshotProjector:
     def __init__(self, core: CorePlatformPort, redis: Redis | None = None) -> None:
         self.core = core
@@ -103,6 +111,7 @@ class SnapshotProjector:
         )
         if readiness is not None:
             await self._record_history(s, link.org_id, readiness)
+        await _refresh_counters(s, link.id)
 
     @staticmethod
     async def _stage(s: AsyncSession, link_id: uuid.UUID) -> str | None:
@@ -171,6 +180,7 @@ class SnapshotProjector:
             for key, value in profile_fields(profile, link.summary_scope or {}).items():
                 setattr(current, key, value)
             current.updated_at = utcnow()
+            await _refresh_counters(s, link_id)
 
     async def on_core_readiness(self, s: AsyncSession, family_id: uuid.UUID) -> None:
         readiness = await self.core.get_readiness(family_id)
@@ -193,6 +203,7 @@ class SnapshotProjector:
                 setattr(current, key, value)
             current.updated_at = utcnow()
             await self._record_history(s, org_id, readiness)
+            await _refresh_counters(s, link_id)
         await self._invalidate(family_id)
 
     async def _invalidate(self, family_id: uuid.UUID) -> None:

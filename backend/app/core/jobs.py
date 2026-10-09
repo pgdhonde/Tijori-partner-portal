@@ -94,4 +94,7 @@ JOBS: list[Job] = [
     Job("partitions.ensure", timedelta(hours=6)),
     Job("families.expire_invitations", timedelta(hours=1)),
     Job("grants.sweep", timedelta(minutes=10)),
+    Job("notifications.tasks_due", timedelta(minutes=15)),
+    Job("notifications.deliver", timedelta(minutes=1)),
+    Job("dashboard.refresh_counters", timedelta(hours=1)),
 ]

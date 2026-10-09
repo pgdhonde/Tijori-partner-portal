@@ -6,6 +6,7 @@ import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_models.dart';
 import 'package:tijori_partner/features/auth/auth_scaffold.dart';
 import 'package:tijori_partner/features/devices/devices_card.dart';
+import 'package:tijori_partner/features/notifications/preferences_card.dart';
 
 /// Settings › Security: active sessions with revoke (REQ-AUTH-015).
 class SecurityScreen extends ConsumerStatefulWidget {
@@ -77,6 +78,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
         if (auth is SignedIn) ...[
           const SizedBox(height: 32),
           DevicesCard(me: auth.me),
+          const SizedBox(height: 32),
+          const NotificationPreferencesCard(),
         ],
       ],
     );

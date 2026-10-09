@@ -18,6 +18,7 @@ import 'package:tijori_partner/features/family_detail/readiness_tab.dart';
 import 'package:tijori_partner/features/organisation/org_api.dart';
 import 'package:tijori_partner/features/requests/requests_screen.dart';
 import 'package:tijori_partner/features/sharing/consent_composer.dart';
+import 'package:tijori_partner/features/tasks/tasks_screen.dart';
 
 /// Family detail (T-081). Everything shown is safe summary metadata; no
 /// vault values, document names or contents appear on these tabs.
@@ -85,6 +86,18 @@ class _FamilyDetailState extends ConsumerState<FamilyDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: TjSpace.lg),
                 child: RequestsList(
+                  familyId: family.id,
+                  familyName: family.displayName,
+                ),
+              ),
+            ),
+          if (_can('task.read'))
+            (
+              'tasks',
+              'Tasks',
+              Padding(
+                padding: const EdgeInsets.only(top: TjSpace.lg),
+                child: TasksView(
                   familyId: family.id,
                   familyName: family.displayName,
                 ),

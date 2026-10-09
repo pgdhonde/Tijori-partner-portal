@@ -85,3 +85,5 @@ class Prefix:
     REQUEST = "irq"
     REQUEST_ITEM = "rqi"
     REWRAP = "rwr"
+    TASK = "tsk"
+    NOTIFICATION = "ntf"

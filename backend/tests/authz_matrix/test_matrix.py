@@ -184,6 +184,7 @@ _PATH_PREFIXES = {
     "{grant_id}": Prefix.GRANT,
     "{share_id}": Prefix.SHARE,
     "{request_id}": Prefix.REQUEST,
+    "{task_id}": Prefix.TASK,
 }
 
 

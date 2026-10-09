@@ -47,6 +47,7 @@ class AdminCapability(StrEnum):
     TRAINING_ATTEST = "admin.training.attest"
     TIER_MANAGE = "admin.tier.manage"
     AGREEMENT_MANAGE = "admin.agreement.manage"
+    CONFIG_MANAGE = "admin.config.manage"  # next-best-action rules
 
 
 A = AdminCapability
@@ -55,7 +56,15 @@ ROLE_CAPABILITIES: dict[AdminRole, frozenset[AdminCapability]] = {
         {A.ORG_READ, A.ORG_REVIEW, A.VERIFICATION_DECIDE, A.EVIDENCE_READ, A.TRAINING_ATTEST}
     ),
     AdminRole.COMPLIANCE: frozenset(
-        {A.ORG_READ, A.ORG_REVIEW, A.ORG_ENFORCE, A.VERIFICATION_DECIDE, A.EVIDENCE_READ, A.AGREEMENT_MANAGE}
+        {
+            A.ORG_READ,
+            A.ORG_REVIEW,
+            A.ORG_ENFORCE,
+            A.VERIFICATION_DECIDE,
+            A.EVIDENCE_READ,
+            A.AGREEMENT_MANAGE,
+            A.CONFIG_MANAGE,
+        }
     ),
     AdminRole.FINANCE: frozenset({A.ORG_READ, A.TIER_MANAGE}),
 }

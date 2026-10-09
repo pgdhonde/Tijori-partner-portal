@@ -154,4 +154,17 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "capability", capability="request.update", body={"body": "x"}
     ),
     ("GET", "/api/v1/partner/catalog"): Spec("capability", capability="request.read"),
+    # ---------------------------------------------------------------- M4b: tasks, notifications, dashboard
+    ("GET", "/api/v1/partner/tasks"): Spec("capability", capability="task.read"),
+    ("POST", "/api/v1/partner/tasks"): Spec("capability", capability="task.manage"),
+    ("GET", "/api/v1/partner/tasks/{task_id}"): Spec("capability", capability="task.read"),
+    ("PATCH", "/api/v1/partner/tasks/{task_id}"): Spec("capability", capability="task.manage"),
+    ("GET", "/api/v1/partner/notifications"): Spec("session"),
+    ("POST", "/api/v1/partner/notifications/read"): Spec("session", body={"all": True}),
+    ("GET", "/api/v1/partner/notifications/preferences"): Spec("session"),
+    ("PUT", "/api/v1/partner/notifications/preferences"): Spec(
+        "session", body={"data": [{"event_type": "TASK_DUE", "in_app": True, "email": False}]}
+    ),
+    ("GET", "/api/v1/partner/events/stream"): Spec("session"),
+    ("GET", "/api/v1/partner/dashboard"): Spec("capability", capability="dashboard.read"),
 }

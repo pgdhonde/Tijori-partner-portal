@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.task.updated v1",
+  "description": "A partner task changed (status, owner, due date...). Consumers: family snapshot counters, dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "family_link_id",
+    "status"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "family_link_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "OPEN",
+        "IN_PROGRESS",
+        "WAITING",
+        "COMPLETED",
+        "CANCELLED"
+      ]
+    }
+  }
+}

@@ -90,7 +90,9 @@ def test_settings(clean_db: PgCluster) -> object:
 def services(test_settings: Any, db: Database, redis: Any, email: Any) -> Any:
     from app.bootstrap import build_services  # noqa: PLC0415
 
-    return build_services(test_settings, db=db, redis=redis, email=email)
+    built = build_services(test_settings, db=db, redis=redis, email=email)
+    built.extras.update(sse_max_s=0.5, sse_heartbeat_s=0.1, sse_revalidate_s=0.2)  # short streams in tests
+    return built
 
 
 @pytest.fixture
@@ -171,10 +173,12 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     from app.core.consumer import ConsumerRuntime  # noqa: PLC0415
     from app.core.relay import OutboxRelay  # noqa: PLC0415
     from app.modules.checklists.service import ChecklistService  # noqa: PLC0415
+    from app.modules.dashboard import counters  # noqa: PLC0415
     from app.modules.families.projections import SnapshotProjector  # noqa: PLC0415
     from app.modules.families.service import FamilyService  # noqa: PLC0415
     from app.modules.files.service import FileService  # noqa: PLC0415
     from app.modules.grants.service import GrantService  # noqa: PLC0415
+    from app.modules.notifications.service import NotificationService, Publisher  # noqa: PLC0415
     from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
     from app.modules.shares.rewrap import RewrapService  # noqa: PLC0415
 
@@ -184,6 +188,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     projector = SnapshotProjector(services.core, services.redis)
     checklists = ChecklistService(audit, services.core)
     grants = GrantService(audit)
+    notifications = NotificationService(services.email, Publisher(services.redis))
     families = FamilyService(
         db=worker_db,
         audit=audit,
@@ -202,6 +207,8 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
         families.expiry_consumer(),
         *grants.consumers(),
         *RewrapService(audit, services.core).consumers(),
+        *notifications.consumers(),
+        *counters.consumers(),
     ):
         await runtime.register(consumer)
     relay = OutboxRelay(worker_db, broker)
@@ -212,6 +219,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
             self.projector = projector
             self.families = families
             self.grants = grants
+            self.notifications = notifications
             self.db = worker_db
 
         async def drain(self) -> None:

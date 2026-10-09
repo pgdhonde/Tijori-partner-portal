@@ -54,6 +54,14 @@ class ApiClient {
   // ignore: use_setters_to_change_properties - explicit name reads better.
   void setAccessToken(String? token) => _accessToken = token;
 
+  /// For the live event stream (fetch-streaming, design §14.4): the URL and
+  /// the bearer header. The token still never leaves memory.
+  Uri streamUri(String path) => _uri(path);
+  Map<String, String> streamHeaders() => {
+    'Accept': 'text/event-stream',
+    if (_accessToken != null) 'Authorization': 'Bearer $_accessToken',
+  };
+
   Uri _uri(String path, {bool public = false}) =>
       Uri.parse('$_base${public ? _publicPrefix : _prefix}$path');
 

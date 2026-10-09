@@ -6,6 +6,7 @@ import 'package:tijori_partner/design_system/components/tj_nav.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_models.dart';
+import 'package:tijori_partner/features/notifications/notifications.dart';
 import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
 
 /// Phase 1 navigation (design §19.3). Later-phase items stay hidden until
@@ -101,7 +102,12 @@ class AppShell extends ConsumerWidget {
         header: me == null
             ? null
             : _TopBar(me: me, onSignOut: controller.logout),
-        child: child,
+        child: me == null
+            ? child
+            : LiveScope(
+                onSessionEnded: (reason) => controller.logout(reason: reason),
+                child: child,
+              ),
       ),
     );
   }
@@ -137,7 +143,9 @@ class _TopBar extends StatelessWidget {
               me.fullName,
               style: const TextStyle(fontSize: 16, color: TjColors.inkMuted),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 8),
+            const NotificationBell(),
+            const SizedBox(width: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
               icon: const Icon(Icons.logout),

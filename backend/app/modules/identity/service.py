@@ -729,6 +729,24 @@ class IdentityService:
             agreement_required=bool(row["agreement_required"]),
         )
 
+    async def session_alive(self, ctx: AuthContext) -> bool:
+        """For long-lived streams (T-107): is the session still active and its user still active?
+        Independent of the access token's lifetime, which may lapse while a stream stays open."""
+        async with self.db.transaction(ctx.rls) as s:
+            row = (
+                await s.execute(
+                    select(PartnerSession.status, PartnerSession.absolute_expires_at, PartnerUser.status)
+                    .join(PartnerUser, PartnerUser.id == PartnerSession.user_id)
+                    .where(PartnerSession.id == ctx.session_id, PartnerSession.user_id == ctx.user_id)
+                )
+            ).first()
+        return (
+            row is not None
+            and row[0] == SessionStatus.ACTIVE
+            and utcnow() < row[1]
+            and row[2] == UserStatus.ACTIVE
+        )
+
     # ================================================================ TOTP enrolment (T-034)
 
     async def start_totp_enrolment(self, ctx: AuthContext) -> TotpEnrolment:

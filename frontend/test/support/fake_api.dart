@@ -57,6 +57,11 @@ class FakePartnerApi {
         : jsonDecode(request.body) as Map<String, dynamic>;
     final authed = request.headers['Authorization'] == 'Bearer access-1';
 
+    if (_isM4b(path)) {
+      if (!authed) return _problem(401, 'AUTH_REQUIRED');
+      final m4b = _m4b(request, path, body);
+      if (m4b != null) return m4b;
+    }
     if (_isM4(path)) {
       if (!authed) return _problem(401, 'AUTH_REQUIRED');
       final m4 = _m4(request, path, body);
@@ -142,6 +147,193 @@ class FakePartnerApi {
     }
     return _problem(404, 'RESOURCE_NOT_FOUND');
   }
+
+  // ------------------------------------------------------ M4b endpoints
+
+  final List<Map<String, dynamic>> tasks = [];
+  final List<Map<String, dynamic>> notifications = [];
+  final Map<String, Map<String, bool>> preferences = {};
+
+  /// Counters and lists the dashboard returns, exactly as the server would.
+  Map<String, dynamic> dashboard = {
+    'generated_at': '2026-10-07T09:00:00Z',
+    'freshness_s': 0,
+    'counters': {
+      'assigned_families': 2,
+      'active_clients': 2,
+      'tasks_due_7d': 1,
+      'awaiting_customer_approval': 0,
+    },
+    'lists': {
+      'todays_follow_ups': <Object>[],
+      'families_needing_attention': [
+        {
+          'family_id': 'lnk_01',
+          'display_name': 'Mehta Family',
+          'reason_code': 'LOW_READINESS',
+          'readiness': 40,
+        },
+      ],
+      'next_best_actions': [
+        {
+          'action_code': 'REQUEST_MISSING_INFORMATION',
+          'family_id': 'lnk_01',
+          'family_display_name': 'Mehta Family',
+          'label': 'Request missing information',
+          'cta': {'route': '/families/lnk_01/readiness'},
+        },
+      ],
+    },
+  };
+
+  static const securityEvents = {
+    'ACCESS_REVOKED',
+    'NEW_DEVICE',
+    'SESSION_REVOKED',
+  };
+  static const eventTypes = [
+    'ACCESS_EXPIRING',
+    'ACCESS_REVOKED',
+    'CONSENT_APPROVED',
+    'NEW_DEVICE',
+    'SESSION_REVOKED',
+    'TASK_DUE',
+  ];
+
+  Map<String, dynamic> addTask(
+    String id, {
+    String status = 'OPEN',
+    String title = 'Call about nominee details',
+    int version = 1,
+  }) {
+    final t = <String, dynamic>{
+      'id': id,
+      'title': title,
+      'description': null,
+      'owner': {'type': 'PARTNER_USER', 'id': 'pus_01', 'name': 'Asha Rao'},
+      'family': {'id': 'lnk_01', 'display_name': 'Mehta Family'},
+      'request_id': null,
+      'asset_ref': null,
+      'due_at': '2026-10-08T09:00:00Z',
+      'priority': 'NORMAL',
+      'status': status,
+      'overdue': false,
+      'created_by': 'pus_01',
+      'created_at': '2026-10-07T08:00:00Z',
+      'completed_at': status == 'COMPLETED' ? '2026-10-07T09:00:00Z' : null,
+      'version': version,
+      'history': <Object>[],
+    };
+    tasks.add(t);
+    return t;
+  }
+
+  Map<String, dynamic> addNotification(
+    String id, {
+    String eventType = 'CONSENT_APPROVED',
+    bool read = false,
+    String deepLink = '/families/lnk_01/requests',
+  }) {
+    final n = <String, dynamic>{
+      'id': id,
+      'event_type': eventType,
+      'title': 'Access approved',
+      'body': 'Mehta Family approved your access request.',
+      'deep_link': deepLink,
+      'read': read,
+      'created_at': '2026-10-07T08:00:00Z',
+    };
+    notifications.add(n);
+    return n;
+  }
+
+  static bool _isM4b(String path) =>
+      path == '/dashboard' ||
+      path.startsWith('/tasks') ||
+      path.startsWith('/notifications') ||
+      path == '/events/stream';
+
+  http.Response? _m4b(
+    http.Request request,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    final method = request.method;
+    switch ('$method $path') {
+      case 'GET /dashboard':
+        return _json(dashboard);
+      case 'GET /events/stream':
+        return _problem(503, 'SERVICE_UNAVAILABLE'); // the client polls
+      case 'GET /tasks':
+        return _json({'data': tasks});
+      case 'POST /tasks':
+        final t = addTask(
+          'tsk_${tasks.length + 1}',
+          title: body['title'] as String,
+        );
+        t['priority'] = body['priority'];
+        return _json(t, status: 201);
+      case 'GET /notifications':
+        return _json({
+          'data': notifications,
+          'unread': notifications.where((n) => n['read'] == false).length,
+        });
+      case 'POST /notifications/read':
+        final ids = (body['ids'] as List<dynamic>? ?? const []).toSet();
+        for (final n in notifications) {
+          if (body['all'] == true || ids.contains(n['id'])) n['read'] = true;
+        }
+        return http.Response('', 204);
+      case 'GET /notifications/preferences':
+        return _json({'data': _prefs()});
+      case 'PUT /notifications/preferences':
+        for (final p
+            in (body['data'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+          final type = p['event_type'] as String;
+          if (securityEvents.contains(type) &&
+              (p['email'] != true || p['in_app'] != true)) {
+            return _problem(422, 'VALIDATION_FAILED');
+          }
+          preferences[type] = {
+            'in_app': p['in_app'] as bool,
+            'email': p['email'] as bool,
+          };
+        }
+        return _json({'data': _prefs()});
+    }
+    final m = RegExp(r'^/tasks/(\w+)$').firstMatch(path);
+    if (m != null) {
+      final t = tasks.where((x) => x['id'] == m.group(1)).firstOrNull;
+      if (t == null) return _problem(404, 'RESOURCE_NOT_FOUND');
+      if (method == 'GET') return _json(t);
+      if (method == 'PATCH') {
+        final match =
+            request.headers['If-Match'] ?? request.headers['if-match'];
+        if (match == null) return _problem(428, 'PRECONDITION_REQUIRED');
+        if (match != '"${t['version']}"') {
+          return _problem(409, 'CONFLICT_VERSION');
+        }
+        if (body['status'] != null) t['status'] = body['status'];
+        t['version'] = (t['version'] as int) + 1;
+        return _json(t);
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _prefs() => [
+    for (final type in eventTypes)
+      {
+        'event_type': type,
+        'in_app':
+            securityEvents.contains(type) ||
+            (preferences[type]?['in_app'] ?? true),
+        'email':
+            securityEvents.contains(type) ||
+            (preferences[type]?['email'] ?? true),
+        'locked': securityEvents.contains(type),
+      },
+  ];
 
   // ------------------------------------------------------ M4 endpoints
 
@@ -1075,6 +1267,9 @@ class FakePartnerApi {
             'request.review',
             'consent.request.create',
             'grant.use',
+            'task.read',
+            'task.manage',
+            'dashboard.read',
             'org.read',
             'readiness.read',
             'checklist.read',

@@ -1610,6 +1610,8 @@ The payload contains **IDs and codes only, never plaintext or secrets**. Schemas
 
 ### 14.4 Real-time to clients
 
+**Implemented in M4b (2026-10-07):** streams are read with `fetch` (the bearer token goes in a header, never a URL), carry only `u:{caller}`, heartbeat every 25 s, re-check the session every 60 s, and end after 15 minutes so the client reconnects with a fresh token. Without Redis the endpoint answers 503 and clients poll. Notification templates are a code registry with allow-listed parameters, not MJML files (no renderer exists yet). Next-best-action conditions are a bounded JSON form over snapshot fields rather than CEL (`app/modules/dashboard/nba.py`). Dashboard queries run one after another in a single transaction, not in parallel.
+
 A `notifications` consumer writes to Redis Pub/Sub channels `u:{user_id}`. API nodes hold SSE streams (`/partner/events/stream`, heartbeat 25 s) and forward the messages: `notification`, `access.revoked {share_ids, permission_ids}` and `session.revoked`. If Redis is down, SSE degrades, and clients poll `/partner/notifications` every 60 s. Security is unaffected, because the server enforces revocation on every request.
 
 ---

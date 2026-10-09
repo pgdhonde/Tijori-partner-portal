@@ -36,6 +36,7 @@ SEEDED_TABLES = frozenset(
         "partner_agreement_templates",
         "partner_onboarding_templates",
         "partner_purposes",
+        "partner_nba_rulesets",
     }
 )
 
@@ -225,5 +226,6 @@ async def truncate_all(cluster: PgCluster) -> None:
             await conn.execute("DELETE FROM partner_tiers WHERE created_by_admin IS NOT NULL")
             await conn.execute("DELETE FROM partner_agreement_templates WHERE created_by_admin IS NOT NULL")
             await conn.execute("DELETE FROM partner_purposes WHERE created_by_admin IS NOT NULL")
+            await conn.execute("DELETE FROM partner_nba_rulesets WHERE created_by_admin IS NOT NULL")
     finally:
         await conn.close()

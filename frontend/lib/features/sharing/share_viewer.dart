@@ -11,6 +11,7 @@ import 'package:tijori_partner/core/api/browser_stub.dart'
     as browser;
 import 'package:tijori_partner/core/crypto/device_key_store.dart';
 import 'package:tijori_partner/core/crypto/jcs.dart';
+import 'package:tijori_partner/core/events/live_events.dart';
 import 'package:tijori_partner/design_system/components/tj_button.dart';
 import 'package:tijori_partner/design_system/components/tj_feedback.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
@@ -81,16 +82,29 @@ class _ShareViewerState extends ConsumerState<ShareViewer> {
   List<int>? _plaintext;
   String? _problem;
   Timer? _expiry;
+  StreamSubscription<LiveEvent>? _revocations;
 
   @override
   void initState() {
     super.initState();
+    // REQ-REV-003: drop the plaintext as soon as the family revokes access.
+    _revocations = ref.read(liveEventsProvider).events.listen((e) {
+      if (e.type == 'access.revoked' &&
+          e.ids('share_ids').contains(widget.shareId) &&
+          mounted) {
+        setState(() {
+          _plaintext = null;
+          _problem = 'The family revoked this access.';
+        });
+      }
+    });
     unawaited(_open());
   }
 
   @override
   void dispose() {
     _expiry?.cancel();
+    unawaited(_revocations?.cancel());
     _plaintext = null;
     super.dispose();
   }

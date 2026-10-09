@@ -253,15 +253,15 @@ void main() {
         FakePartnerApi.grant('pgr_2', status: 'REVOKED'),
       ])
       ..shared.add(FakePartnerApi.sharedDoc('shr_a'))
-      ..shareMeta['shr_a'] = FakePartnerApi.shareMetaFor('shr_a');
-    api.addRequest(
-      'irq_1',
-      status: 'SUBMITTED',
-      items: [
-        FakePartnerApi.requestItem('rqi_a', 'Lawyer', shares: ['shr_a']),
-        FakePartnerApi.requestItem('rqi_b', 'Sale deed', kind: 'DOCUMENT'),
-      ],
-    );
+      ..shareMeta['shr_a'] = FakePartnerApi.shareMetaFor('shr_a')
+      ..addRequest(
+        'irq_1',
+        status: 'SUBMITTED',
+        items: [
+          FakePartnerApi.requestItem('rqi_a', 'Lawyer', shares: ['shr_a']),
+          FakePartnerApi.requestItem('rqi_b', 'Sale deed', kind: 'DOCUMENT'),
+        ],
+      );
     conforms(
       'GET',
       '/catalog',
@@ -353,6 +353,57 @@ void main() {
       await call(api, 'GET', '/documents/shared', headers: auth),
     );
     conforms('GET', '/keys', await call(api, 'GET', '/keys', headers: auth));
+  });
+
+  test('M4b dashboard, task and notification responses match', () async {
+    final api = FakePartnerApi()
+      ..addTask('tsk_1')
+      ..addNotification('ntf_1');
+    conforms(
+      'GET',
+      '/dashboard',
+      await call(api, 'GET', '/dashboard', headers: auth),
+    );
+    conforms('GET', '/tasks', await call(api, 'GET', '/tasks', headers: auth));
+    conforms(
+      'GET',
+      '/tasks/{task_id}',
+      await call(api, 'GET', '/tasks/tsk_1', headers: auth),
+    );
+    conforms(
+      'POST',
+      '/tasks',
+      await call(
+        api,
+        'POST',
+        '/tasks',
+        headers: auth,
+        status: 201,
+        body: {'title': 'Call', 'priority': 'HIGH'},
+      ),
+      status: 201,
+    );
+    conforms(
+      'PATCH',
+      '/tasks/{task_id}',
+      await call(
+        api,
+        'PATCH',
+        '/tasks/tsk_1',
+        headers: {...auth, 'If-Match': '"1"'},
+        body: {'status': 'IN_PROGRESS'},
+      ),
+    );
+    conforms(
+      'GET',
+      '/notifications',
+      await call(api, 'GET', '/notifications', headers: auth),
+    );
+    conforms(
+      'GET',
+      '/notifications/preferences',
+      await call(api, 'GET', '/notifications/preferences', headers: auth),
+    );
   });
 
   test('the contract check itself rejects a wrong shape', () {

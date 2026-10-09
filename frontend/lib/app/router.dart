@@ -8,6 +8,7 @@ import 'package:tijori_partner/features/auth/email_link_screens.dart';
 import 'package:tijori_partner/features/auth/enrol_screen.dart';
 import 'package:tijori_partner/features/auth/login_screen.dart';
 import 'package:tijori_partner/features/auth/mfa_screen.dart';
+import 'package:tijori_partner/features/dashboard/dashboard_screen.dart';
 import 'package:tijori_partner/features/dev/gallery_screen.dart';
 import 'package:tijori_partner/features/families/families_screen.dart';
 import 'package:tijori_partner/features/family_detail/family_detail_screen.dart';
@@ -21,6 +22,7 @@ import 'package:tijori_partner/features/requests/requests_screen.dart';
 import 'package:tijori_partner/features/settings/security_screen.dart';
 import 'package:tijori_partner/features/sharing/documents_screen.dart';
 import 'package:tijori_partner/features/sharing/permissions_screen.dart';
+import 'package:tijori_partner/features/tasks/tasks_screen.dart';
 
 /// Reachable without a session: the application form and emailed links.
 const publicPaths = {
@@ -41,6 +43,8 @@ const onboardingPaths = {
 /// Screens built so far; other navigation items show a placeholder.
 final Map<String, Widget Function()> builtScreens = {
   '/onboarding': OnboardingScreen.new,
+  '/dashboard': DashboardScreen.new,
+  '/tasks': TasksScreen.new,
   '/families': FamiliesScreen.new,
   '/requests': RequestsScreen.new,
   '/documents': DocumentsScreen.new,
@@ -123,6 +127,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/onboarding',
             builder: (_, _) => const OnboardingScreen(),
+          ),
+          GoRoute(
+            path: '/tasks/:id',
+            builder: (_, state) => TasksScreen(
+              key: ValueKey(state.pathParameters['id']),
+              openTaskId: state.pathParameters['id'],
+            ),
           ),
           GoRoute(
             path: '/requests/:id',

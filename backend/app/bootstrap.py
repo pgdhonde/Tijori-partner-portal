@@ -34,6 +34,8 @@ from app.core.telemetry import configure_telemetry, instrument_app
 from app.modules.checklists.service import ChecklistService
 from app.modules.consents.decision import DecisionService
 from app.modules.consents.service import ConsentService
+from app.modules.dashboard import counters as dashboard_counters
+from app.modules.dashboard.service import DashboardService
 from app.modules.families.projections import SnapshotProjector
 from app.modules.families.service import FamilyService
 from app.modules.files.service import FileService
@@ -43,6 +45,7 @@ from app.modules.identity.passwords import PasswordService
 from app.modules.identity.service import IdentityService
 from app.modules.identity.tokens import JwtKeys
 from app.modules.keys.service import KeyService
+from app.modules.notifications.service import NotificationService, Publisher
 from app.modules.onboarding.profile import ProfileCrypto
 from app.modules.onboarding.service import OnboardingService
 from app.modules.onboarding.verifications import KycWorker
@@ -51,6 +54,7 @@ from app.modules.readiness.service import ReadinessService
 from app.modules.requests.service import RequestService
 from app.modules.shares.rewrap import RewrapService
 from app.modules.shares.service import ShareService
+from app.modules.tasks.service import TaskService
 from app.modules.team.service import TeamService
 from app.ports.antivirus import Antivirus, ClamdAntivirus, FakeAntivirus
 from app.ports.bot import BotVerifier, DevBotVerifier, TurnstileVerifier
@@ -94,6 +98,9 @@ class Services:
     shares: ShareService
     grants: GrantService
     rewraps: RewrapService
+    tasks: TaskService
+    notifications: NotificationService
+    dashboard: DashboardService
     admin_auth: AdminAuthenticator | None = None
     customer_auth: CustomerAuthenticator | None = None
     extras: dict[str, object] = field(default_factory=dict)
@@ -132,7 +139,9 @@ def _cipher(settings: Settings, *, local: bool) -> FieldCipher:
     )
 
 
-def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
+def build_worker_consumers(
+    settings: Settings, db: Database, *, email: EmailSender | None = None, redis: Redis | None = None
+) -> list[Consumer]:
     """Event consumers that need keys or adapters (run by app.entrypoints.worker as partner_worker)."""
     local = settings.env in (Environment.DEV, Environment.CI)
     cipher = _cipher(settings, local=local)
@@ -140,6 +149,16 @@ def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
     store, antivirus, kyc, _ = _adapters(settings, local=local, store=None, kyc=None)
     audit = AuditWriter(cipher, db)
     core: CorePlatformPort = FakeCoreAdapter() if local else UnavailableCore()
+    if redis is None and _secret(settings.redis_url):
+        redis = Redis.from_url(
+            _secret(settings.redis_url) or "", socket_timeout=0.5, socket_connect_timeout=0.5
+        )
+    if email is None:
+        if not local:
+            raise ValueError("an email sender must be configured outside dev/ci")
+        from app.adapters.email import LoggingEmail  # noqa: PLC0415
+
+        email = LoggingEmail()
     projector = SnapshotProjector(core)
     checklists = ChecklistService(audit, core)
     families = FamilyService(
@@ -155,6 +174,8 @@ def build_worker_consumers(settings: Settings, db: Database) -> list[Consumer]:
         families.expiry_consumer(),
         *GrantService(audit).consumers(),
         *RewrapService(audit, core).consumers(),
+        *NotificationService(email, Publisher(redis)).consumers(),
+        *dashboard_counters.consumers(),
     ]
 
 
@@ -326,6 +347,9 @@ def build_services(
         shares=ShareService(audit, store),
         grants=GrantService(audit),
         rewraps=RewrapService(audit, core),
+        tasks=TaskService(audit),
+        notifications=NotificationService(email, Publisher(redis)),
+        dashboard=DashboardService(redis),
         customer_auth=customer_auth,
     )
 

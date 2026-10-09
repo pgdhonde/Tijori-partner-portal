@@ -24,6 +24,9 @@ MODEL_MODULES: tuple[str, ...] = (
     "app.modules.consents.models",
     "app.modules.grants.models",
     "app.modules.shares.models",
+    "app.modules.tasks.models",
+    "app.modules.notifications.models",
+    "app.modules.dashboard.models",
 )
 
 
