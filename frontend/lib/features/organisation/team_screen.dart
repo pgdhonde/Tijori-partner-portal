@@ -13,6 +13,7 @@ import 'package:tijori_partner/design_system/status_presenter.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/auth_scaffold.dart';
+import 'package:tijori_partner/features/organisation/offboard_dialog.dart';
 import 'package:tijori_partner/features/organisation/org_api.dart';
 
 const scopeLabels = {
@@ -59,6 +60,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  String? get _myId {
+    final auth = ref.read(authControllerProvider);
+    return auth is SignedIn ? auth.me.id : null;
   }
 
   bool _can(String capability) {
@@ -111,6 +117,20 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     } on ApiError catch (e) {
       if (mounted) showTjToast(context, errorMessage(e), tone: TjTone.danger);
     }
+  }
+
+  Future<void> _offboard(TeamMember member) async {
+    final result = await showDialog<OffboardResult>(
+      context: context,
+      builder: (_) => OffboardDialog(member: member, members: _members ?? []),
+    );
+    if (result == null || !mounted) return;
+    showTjToast(context, '${member.fullName} was offboarded.');
+    await _load();
+    if (!mounted) return;
+    await showOffboardFollowUp(context, result, {
+      for (final m in _members ?? <TeamMember>[]) m.id: m.fullName,
+    });
   }
 
   Future<void> _reviewKeys(TeamMember member) async {
@@ -232,6 +252,14 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                           label: m.status == 'DISABLED' ? 'Enable' : 'Disable',
                           variant: TjButtonVariant.text,
                           onPressed: () => _toggleStatus(m),
+                        ),
+                      if (_can('user.offboard') &&
+                          m.status != 'OFFBOARDED' &&
+                          m.id != _myId)
+                        TjButton(
+                          label: 'Offboard',
+                          variant: TjButtonVariant.text,
+                          onPressed: () => _offboard(m),
                         ),
                       if (_can('key.attest') &&
                           m.keyStatus == 'PENDING_ATTESTATION')

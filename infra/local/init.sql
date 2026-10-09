@@ -8,9 +8,13 @@ CREATE ROLE admin_partner_app    LOGIN PASSWORD 'dev-only-admin-app' NOBYPASSRLS
 CREATE ROLE partner_worker       LOGIN PASSWORD 'dev-only-worker' NOBYPASSRLS;
 
 -- NOLOGIN owner of the narrow SECURITY DEFINER auth lookups (auth_find_login, auth_resolve_session).
--- It cannot log in; only those functions run with its privileges (design §7.7).
+-- It cannot log in; only those functions run with its privileges (design ï¿½7.7).
 CREATE ROLE partner_rls_definer  NOLOGIN BYPASSRLS;
 GRANT partner_rls_definer TO partner_migrator;
+
+-- NOLOGIN owner of tj_retention_purge (T-129): the only role that may delete expired data.
+CREATE ROLE partner_retention    NOLOGIN BYPASSRLS;
+GRANT partner_retention TO partner_migrator;
 
 -- The migrator owns the schema; app roles get object grants from migrations.
 GRANT CONNECT ON DATABASE tijori_partner TO partner_migrator, partner_app, customer_partner_app, admin_partner_app, partner_worker;

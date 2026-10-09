@@ -1856,6 +1856,15 @@ CREATE TABLE partner_audit_events (
 
 The full IP address is encrypted (`ip_enc`, KMS) for investigations. Query APIs show only `ip_prefix` (/24 or /48).
 
+**Implemented in M6a (2026-10-09):**
+
+- **Seals.** Seals cover five-minute windows across all organisations. A window is sealed two minutes after it closes, so in-flight transactions have committed. The verifier recomputes each row's hash from its content, so editing a row is caught, not only deleting one.
+- **Seal storage.** Each seal is stored in `partner_audit_seals` and in the WORM bucket. The `ObjectStore` port gained `write(..., retain_until=)`, which sets Object Lock COMPLIANCE retention.
+- **Exports.** Partner exports are CSV built by the worker, with a watermark header and formula-injection-safe cells.
+- **Deviation: WORM copy format.** The nightly WORM copy is JSON lines per organisation and day, not Parquet.
+- **Share access audit.** Share access now records `permission_id` and `purpose_code`, the grant it used (REQ-PRIV-001).
+- **Customer access log.** The customer surface reads its family's audit rows through a dedicated `customer_family_read` policy.
+
 ---
 
 ## 18. Privacy architecture
@@ -1898,6 +1907,13 @@ The ledger consists of `partner_family_links` (summary consent), `partner_consen
 | Offboarded user PII | Retained while audit references; name kept, contact anonymised after 1 year | Anonymise |
 
 A retention worker runs nightly. Each purge is itself audited (count only).
+
+**Implemented in M6a (2026-10-09):**
+
+- **Purge function.** Purges run through `tj_retention_purge(class, cutoff)`. It is a SECURITY DEFINER function owned by the NOLOGIN role `partner_retention`, which is created with the other roles in `infra/local/init.sql` and in deployment provisioning. The function refuses any cutoff inside the policy period.
+- **Referral clicks.** Raw clicks are rolled into `partner_referral_click_daily` before deletion.
+- **Share ciphertext.** It is deleted once every grant on the share has ended and the retention period has passed. The envelope is then marked DELETED.
+- **Audit partitions.** These are never dropped automatically in P1. The job reports how many sealed, verified and WORM-copied windows are past retention.
 
 ---
 

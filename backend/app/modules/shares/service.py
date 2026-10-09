@@ -118,7 +118,15 @@ class ShareService:
         access = await self.access(s, ctx, share_id)
         self._refuse(access)
         env = access.envelope
-        await self.audit.record(s, self._entry(ctx, "share.metadata_read", env, Result.ALLOWED), meta)
+        used = access.view_grants[0]  # every use names a grant and its purpose (REQ-PRIV-001)
+        await self.audit.record(
+            s,
+            self._entry(
+                ctx, "share.metadata_read", env, Result.ALLOWED,
+                permission_id=used.id, purpose_code=used.purpose_code,
+            ),
+            meta,
+        )  # fmt: skip
         download = bool(access.active("DOWNLOAD"))
         expires = min(g.expires_at for g in access.view_grants)
         url = (
@@ -208,7 +216,15 @@ class ShareService:
             )
             log.error("share_integrity_failure", share_id=str(env.id))
             raise DomainError(ErrorCode.RESOURCE_NOT_FOUND)
-        await self.audit.record(s, self._entry(ctx, "share.key_released", env, Result.ALLOWED), meta)
+        used = next(g for g in access.grants if g.id == wrapped.grant_id)
+        await self.audit.record(
+            s,
+            self._entry(
+                ctx, "share.key_released", env, Result.ALLOWED,
+                permission_id=used.id, purpose_code=used.purpose_code,
+            ),
+            meta,
+        )  # fmt: skip
         return {
             "share_id": encode_id(Prefix.SHARE, env.id),
             "key_id": encode_id(Prefix.KEY, key.id),

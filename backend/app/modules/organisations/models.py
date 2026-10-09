@@ -108,3 +108,17 @@ class TeamMember(UUIDv7PK, OrgScoped, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("partner_users.id"))
     added_at: Mapped[datetime]
     removed_at: Mapped[datetime | None]
+
+
+class OrgTermination(Base):
+    """The termination report and data-return attestation checklist (T-126, REQ-OFF-005)."""
+
+    __tablename__ = "partner_org_terminations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("partner_organisations.id"), unique=True)
+    terminated_at: Mapped[datetime]
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    checklist: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    completed_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime | None]

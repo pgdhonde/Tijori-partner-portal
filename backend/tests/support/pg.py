@@ -40,6 +40,7 @@ SEEDED_TABLES = frozenset(
         "partner_attribution_rules",
         "partner_commission_plans",
         "partner_commission_plan_assignments",
+        "partner_retention_policies",
     }
 )
 
@@ -171,6 +172,9 @@ async def _prepare(cluster: PgCluster) -> None:
         if not await admin.fetchval("SELECT 1 FROM pg_roles WHERE rolname = 'partner_rls_definer'"):
             await admin.execute("CREATE ROLE partner_rls_definer NOLOGIN BYPASSRLS")
         await admin.execute("GRANT partner_rls_definer TO partner_migrator")
+        if not await admin.fetchval("SELECT 1 FROM pg_roles WHERE rolname = 'partner_retention'"):
+            await admin.execute("CREATE ROLE partner_retention NOLOGIN BYPASSRLS")
+        await admin.execute("GRANT partner_retention TO partner_migrator")
         await admin.execute(f'CREATE DATABASE "{TEST_DB}" OWNER partner_migrator')
     finally:
         await admin.close()
@@ -238,5 +242,11 @@ async def truncate_all(cluster: PgCluster) -> None:
             await conn.execute("DELETE FROM partner_commission_plans WHERE created_by_admin IS NOT NULL")
             await conn.execute("DELETE FROM partner_attribution_rules WHERE created_by_admin IS NOT NULL")
             await conn.execute("UPDATE partner_attribution_rules SET status = 'ACTIVE'")
+            await conn.execute(
+                "UPDATE partner_retention_policies SET retention_days = CASE data_class "
+                "WHEN 'AUDIT_EVENTS' THEN 2922 WHEN 'REFERRAL_CLICKS' THEN 90 WHEN 'NOTIFICATIONS' THEN 396 "
+                "WHEN 'INVITATION_CONTACTS' THEN 90 WHEN 'SESSIONS' THEN 90 WHEN 'IDEMPOTENCY_KEYS' THEN 1 "
+                "WHEN 'OFFBOARDED_USERS' THEN 365 WHEN 'REVOKED_SHARES' THEN 1 END, updated_by_admin = NULL"
+            )
     finally:
         await conn.close()

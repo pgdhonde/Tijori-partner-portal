@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-09 (M5). Backend: 775 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, the M4b flows, and the M5 click → signup → payment → ledger → approval journey with refunds and admin holds. Frontend: 95 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (`bd93b76`); M5 not committed yet.
+Last updated 2026-10-09 (M6a). Backend: 786 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, the M4b and M5 flows, and the M6a offboarding, termination, audit seal tamper-detection, access-log, retention and DSR tests. Frontend: 100 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (`bd93b76`), M5 (`5d283a1`); M6a not committed yet.
 
 **M0: foundation**
 
@@ -245,6 +245,17 @@ Known gaps: the family-side approval UI lives in the Tijori customer app (the cu
 | T-121 | Done | Daily approval job after `hold_until`; finance hold, release and approve on the admin API (audited); refunds reverse PENDING/APPROVED/ON_HOLD entries and add negative ADJUSTMENTs for PAID ones; `COMMISSION_APPROVED` notification to commission readers (coalesced hourly). |
 | T-122 | Done | `/partner/commissions` (cursor-paged ledger, status filter) and `/summary`; dashboard counters `new_referrals_30d`, `revenue_this_month_minor`, `commission_payable_minor`. `next_payout` is null until P2. |
 | T-123 | Done | Referrals (funnel bars, links with copy and SVG/PNG QR download, new link dialog, referred families), Marketing assets (static approved collateral), Earnings tiles and Commissions ledger with status filter; en-IN rupee formatting without floating point. Golden image tests not added (widget tests cover the screens). |
+
+**M6a: offboarding, audit and privacy** (M6b, the verification and operations tasks T-131 – T-137, follows)
+
+| Task | Status | Notes |
+|---|---|---|
+| T-125 | Done | `POST /team/{id}/offboard` (step-up). An incomplete plan answers BLOCKED with the unresolved families, requests and tasks, and changes nothing. A complete one moves the work, cancels the user's pending consent requests, sets OFFBOARDED (kept as a former member), ends sessions and refresh tokens, revokes device keys and every grant, and emits `partner.user.offboarded`; a consumer tells each family through core (retried by the broker). The response lists families to ask again for the replacement. Team screen: Offboard action, reassignment dialog, follow-up list. Only an Owner offboards an Owner; nobody offboards themselves. |
+| T-126 | Done | `partner.org.terminated` consumer: ends links, disables everyone but Owners (kept for the audit export, the only capability the PDP allows), revokes sessions and keys, disables referral links, and stores a report with the five-item data-return attestation checklist (`GET/PATCH /admin/partners/organisations/{id}/termination…`). Accrual already stops for non-ACTIVE organisations; earned entries stay for the final settlement. |
+| T-127 | Done (deviation) | `GET /audit` (filters, keyset paging, no IP/UA/details), `POST /audit/exports` (step-up, worker-built CSV watermarked with the requester, 15-minute link, requester only), 5-minute Merkle seals chained and written to WORM under Object Lock, nightly verifier with `audit_seal_failures_total`; a superuser edit is detected in tests. Share access is now audited with the grant and purpose it used. **Deviation:** the nightly WORM copy is JSON lines, not Parquet. Staging Object Lock test pending (T-137). |
+| T-128 | Done | `GET /app/partner-access-log`: every partner-user action on the family across organisations, with organisation, person (where the customer may see the name), plain-language action, grant scope and purpose; no IP or device data. |
+| T-129 | Done | `partner_retention_policies` (design §18.4 defaults, admin-editable), nightly job through `tj_retention_purge`, owned by the NOLOGIN `partner_retention` role (no app role can delete), refusing cutoffs inside the period; click rows rolled up daily before deletion; ended-share ciphertext deleted; audit partitions only counted as eligible when sealed, verified and in WORM. DSR log/complete/reject on the admin API (30-day SLA) correcting or deleting invitation name and contact. Migration is `0016`. |
+| T-130 | Done | Compliance › Audit logs (filters, paging, export with step-up and polling). Agreements and Settings were completed in M2/M4b. |
 
 ---
 

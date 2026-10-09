@@ -19,7 +19,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import sqlalchemy as sa
-
 from alembic import op
 
 from app.core.migration_helpers import tenant_rls

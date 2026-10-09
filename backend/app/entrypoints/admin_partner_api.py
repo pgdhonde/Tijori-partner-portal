@@ -16,6 +16,8 @@ from app.modules.commissions.router_admin import router as commissions_admin_rou
 from app.modules.dashboard.router_admin import router as nba_admin_router
 from app.modules.onboarding.router_admin import router as onboarding_admin_router
 from app.modules.organisations.router_admin import router as organisations_admin_router
+from app.modules.organisations.router_termination import router as termination_admin_router
+from app.modules.privacy.router_admin import router as privacy_admin_router
 
 SURFACE = Surface.ADMIN
 
@@ -25,6 +27,8 @@ ROUTERS: tuple[APIRouter, ...] = (
     onboarding_admin_router,
     nba_admin_router,
     commissions_admin_router,
+    termination_admin_router,
+    privacy_admin_router,
 )
 
 

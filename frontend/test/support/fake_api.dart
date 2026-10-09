@@ -57,6 +57,11 @@ class FakePartnerApi {
         : jsonDecode(request.body) as Map<String, dynamic>;
     final authed = request.headers['Authorization'] == 'Bearer access-1';
 
+    if (_isM6(path)) {
+      if (!authed) return _problem(401, 'AUTH_REQUIRED');
+      final m6 = _m6(request, path, body);
+      if (m6 != null) return m6;
+    }
     if (_isM5(path)) {
       if (!authed) return _problem(401, 'AUTH_REQUIRED');
       final m5 = _m5(request, path, body);
@@ -152,6 +157,165 @@ class FakePartnerApi {
     }
     return _problem(404, 'RESOURCE_NOT_FOUND');
   }
+
+  // ------------------------------------------------------ M6 endpoints
+
+  final List<Map<String, dynamic>> auditEvents = [];
+  final List<Map<String, dynamic>> auditExports = [];
+
+  /// Each offboarding call's body, as sent.
+  final List<Map<String, dynamic>> offboardings = [];
+
+  /// Work the next offboarded member still owns: `[(type, id)]`.
+  List<(String, String)> offboardOwed = [('FAMILY', 'lnk_01')];
+
+  /// Polls of a pending export before it becomes READY.
+  int exportPollsBeforeReady = 1;
+
+  Map<String, dynamic> addAuditEvent(
+    String id, {
+    String eventType = 'share.key_released',
+    String result = 'ALLOWED',
+  }) {
+    final e = <String, dynamic>{
+      'event_id': id,
+      'occurred_at': '2026-10-09T09:00:00Z',
+      'event_type': eventType,
+      'actor': {
+        'type': 'PARTNER_USER',
+        'id': 'pus_02',
+        'name': 'Ravi Shah',
+        'roles': ['ADVISOR'],
+      },
+      'family': {'id': 'lnk_01', 'display_name': 'Mehta Family'},
+      'object': {'type': 'share', 'id': '0192f7c0-0000-7000-8000-000000000001'},
+      'action': 'key_released',
+      'purpose_code': 'READINESS_REVIEW',
+      'permission_id': 'pgr_1',
+      'result': result,
+      'request_id': 'req_1',
+      'ip_prefix': '203.0.113.0/24',
+    };
+    auditEvents.add(e);
+    return e;
+  }
+
+  static bool _isM6(String path) =>
+      path.startsWith('/audit') ||
+      RegExp(r'^/team/\w+/offboard$').hasMatch(path);
+
+  http.Response? _m6(
+    http.Request request,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    final method = request.method;
+    final can = owner ? _ownerCapabilities.toSet() : const <String>{};
+    if (method == 'GET' && path == '/audit') {
+      if (!can.contains('audit.read')) return _problem(403, 'AUTHZ_FORBIDDEN');
+      final q = request.url.queryParameters;
+      return _json({
+        'data': [
+          for (final e in auditEvents)
+            if ((q['action'] == null ||
+                    (e['event_type'] as String).startsWith(q['action']!)) &&
+                (q['result'] == null || e['result'] == q['result']))
+              e,
+        ],
+        'page': {'next_cursor': null, 'has_more': false},
+      });
+    }
+    if (method == 'POST' && path == '/audit/exports') {
+      if (!can.contains('audit.export')) {
+        return _problem(403, 'AUTHZ_FORBIDDEN');
+      }
+      if (!stepUpFresh) return _problem(401, 'AUTH_STEP_UP_REQUIRED');
+      final export = <String, dynamic>{
+        'id': 'aex_${auditExports.length + 1}',
+        'status': 'PENDING',
+        'row_count': null,
+        'sha256': null,
+        'download_url': null,
+        'created_at': '2026-10-09T09:00:00Z',
+        'completed_at': null,
+        'filters': body,
+        'polls': 0,
+      };
+      auditExports.add(export);
+      return _json(_exportOut(export), status: 202);
+    }
+    final exportMatch = RegExp(r'^/audit/exports/(\w+)$').firstMatch(path);
+    if (method == 'GET' && exportMatch != null) {
+      final export = auditExports
+          .where((e) => e['id'] == exportMatch.group(1))
+          .firstOrNull;
+      if (export == null) return _problem(404, 'RESOURCE_NOT_FOUND');
+      export['polls'] = (export['polls'] as int) + 1;
+      if ((export['polls'] as int) >= exportPollsBeforeReady) {
+        export
+          ..['status'] = 'READY'
+          ..['row_count'] = auditEvents.length
+          ..['download_url'] = 'https://s3.test/export.csv?X-Amz-Expires=900';
+      }
+      return _json(_exportOut(export));
+    }
+    final off = RegExp(r'^/team/(\w+)/offboard$').firstMatch(path);
+    if (method == 'POST' && off != null) {
+      if (!can.contains('user.offboard')) {
+        return _problem(403, 'AUTHZ_FORBIDDEN');
+      }
+      if (!stepUpFresh) return _problem(401, 'AUTH_STEP_UP_REQUIRED');
+      offboardings.add(body);
+      final plan = body['reassignments'] as Map<String, dynamic>;
+      final given = <String>{
+        for (final kind in const ['families', 'requests', 'tasks'])
+          for (final m in (plan[kind] as List<dynamic>? ?? const []))
+            ((m as Map<String, dynamic>).values.first) as String,
+      };
+      final unresolved = [
+        for (final (type, id) in offboardOwed)
+          if (!given.contains(id))
+            {'type': type, 'id': id, 'reason': 'NOT_REASSIGNED'},
+      ];
+      if (unresolved.isNotEmpty) {
+        return _json({
+          'offboarding_id': null,
+          'status': 'BLOCKED',
+          'unresolved': unresolved,
+          'follow_up': <Object>[],
+        }, status: 202);
+      }
+      final member = team.firstWhere((m) => m['id'] == off.group(1));
+      member['status'] = 'OFFBOARDED';
+      final families = plan['families'] as List<dynamic>? ?? const [];
+      return _json({
+        'offboarding_id': 'aud_1',
+        'status': 'COMPLETED',
+        'unresolved': <Object>[],
+        'follow_up': [
+          for (final f in families)
+            {
+              'family_id': (f as Map<String, dynamic>)['family_link_id'],
+              'replacement_user_id': f['to_user_id'],
+            },
+        ],
+      }, status: 202);
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _exportOut(Map<String, dynamic> e) => {
+    for (final k in const [
+      'id',
+      'status',
+      'row_count',
+      'sha256',
+      'download_url',
+      'created_at',
+      'completed_at',
+    ])
+      k: e[k],
+  };
 
   // ------------------------------------------------------ M5 endpoints
 
@@ -1155,6 +1319,9 @@ class FakePartnerApi {
     'referral.read',
     'referral.manage',
     'commission.read',
+    'audit.read',
+    'audit.export',
+    'user.offboard',
   ];
 
   http.Response? _m2(

@@ -444,6 +444,50 @@ void main() {
     );
   });
 
+  test('M6 audit, export and offboarding responses match', () async {
+    final api = FakePartnerApi(owner: true)
+      ..addAuditEvent('aud_1')
+      ..addMember('Ravi Shah', 'ravi@rao.in')
+      ..addMember('Neha Joshi', 'neha@rao.in');
+    conforms('GET', '/audit', await call(api, 'GET', '/audit', headers: auth));
+    final export = await call(
+      api,
+      'POST',
+      '/audit/exports',
+      headers: auth,
+      status: 202,
+      body: {'action': 'share.'},
+    );
+    conforms('POST', '/audit/exports', export, status: 202);
+    conforms(
+      'GET',
+      '/audit/exports/{export_id}',
+      await call(api, 'GET', '/audit/exports/${export['id']}', headers: auth),
+    );
+    for (final plan in [
+      <String, Object>{},
+      {
+        'families': [
+          {'family_link_id': 'lnk_01', 'to_user_id': 'pus_3'},
+        ],
+      },
+    ]) {
+      conforms(
+        'POST',
+        '/team/{user_id}/offboard',
+        await call(
+          api,
+          'POST',
+          '/team/pus_2/offboard',
+          headers: auth,
+          status: 202,
+          body: {'reassignments': plan},
+        ),
+        status: 202,
+      );
+    }
+  });
+
   test('the contract check itself rejects a wrong shape', () {
     final result = responseSchema('GET', '/api/v1/partner/me', 200).validate({
       'id': 'pus_01',

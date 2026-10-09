@@ -54,3 +54,9 @@ void saveBytes(String filename, List<int> bytes, String mediaType) {
     ..click();
   web.URL.revokeObjectURL(url);
 }
+
+/// Opens a presigned download (an audit export). `noopener` keeps the new tab
+/// from reaching back into this one.
+void openDownload(String url) {
+  web.window.open(url, '_blank', 'noopener');
+}

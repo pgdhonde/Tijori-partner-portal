@@ -49,6 +49,7 @@ class AdminCapability(StrEnum):
     AGREEMENT_MANAGE = "admin.agreement.manage"
     CONFIG_MANAGE = "admin.config.manage"  # next-best-action and attribution rules
     COMMISSION_MANAGE = "admin.commission.manage"  # plans, assignments, approve / hold / release
+    PRIVACY_MANAGE = "admin.privacy.manage"  # retention policies, data-subject requests
 
 
 A = AdminCapability
@@ -65,6 +66,7 @@ ROLE_CAPABILITIES: dict[AdminRole, frozenset[AdminCapability]] = {
             A.EVIDENCE_READ,
             A.AGREEMENT_MANAGE,
             A.CONFIG_MANAGE,
+            A.PRIVACY_MANAGE,
         }
     ),
     AdminRole.FINANCE: frozenset({A.ORG_READ, A.TIER_MANAGE, A.COMMISSION_MANAGE}),

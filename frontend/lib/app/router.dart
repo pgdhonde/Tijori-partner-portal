@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tijori_partner/app/shell.dart';
+import 'package:tijori_partner/features/audit/audit_screen.dart';
 import 'package:tijori_partner/features/auth/auth_controller.dart';
 import 'package:tijori_partner/features/auth/email_link_screens.dart';
 import 'package:tijori_partner/features/auth/enrol_screen.dart';
@@ -60,6 +61,7 @@ final Map<String, Widget Function()> builtScreens = {
   '/org/roles': RolesScreen.new,
   '/org/branches': BranchesScreen.new,
   '/compliance/agreements': AgreementsPage.new,
+  '/compliance/audit': AuditScreen.new,
   '/settings': SecurityScreen.new,
 };
 

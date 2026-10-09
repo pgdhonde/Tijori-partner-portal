@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, FastAPI
 
+from app.audit.router_partner import router as audit_router
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
 from app.modules.commissions.router_partner import router as commissions_router
@@ -47,6 +48,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     referrals_router,
     public_referrals_router,
     commissions_router,
+    audit_router,
 )
 
 

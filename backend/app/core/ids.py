@@ -93,3 +93,5 @@ class Prefix:
     COMMISSION = "cme"
     COMMISSION_PLAN = "cpl"
     PLAN_ASSIGNMENT = "cpa"
+    AUDIT_EXPORT = "aex"
+    DSR = "dsr"

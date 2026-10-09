@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.user.offboarded v1",
+  "description": "A partner user was offboarded (T-125). Consumers: family notices (access withdrawn), projections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["user_id", "offboarded_by", "withdrawn_family_ids"],
+  "properties": {
+    "user_id": {"type": "string", "format": "uuid"},
+    "offboarded_by": {"type": "string", "format": "uuid"},
+    "withdrawn_family_ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "maxItems": 5000}
+  }
+}

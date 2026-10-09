@@ -172,6 +172,8 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
 
     Consumers share the API's fake core platform and object store, as one dev stack would.
     """
+    from app.audit.export import AuditExporter  # noqa: PLC0415
+    from app.audit.seal import AuditSealer  # noqa: PLC0415
     from app.audit.writer import AuditWriter  # noqa: PLC0415
     from app.core.broker import InMemoryBroker  # noqa: PLC0415
     from app.core.clock import utcnow  # noqa: PLC0415
@@ -186,10 +188,13 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     from app.modules.grants.service import GrantService  # noqa: PLC0415
     from app.modules.notifications.service import NotificationService, Publisher  # noqa: PLC0415
     from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
+    from app.modules.organisations.termination import TerminationService  # noqa: PLC0415
+    from app.modules.privacy.retention import RetentionService  # noqa: PLC0415
     from app.modules.referrals.attribution import AttributionService  # noqa: PLC0415
     from app.modules.referrals.codes import CodeService  # noqa: PLC0415
     from app.modules.referrals.funnel import FunnelService  # noqa: PLC0415
     from app.modules.shares.rewrap import RewrapService  # noqa: PLC0415
+    from app.modules.team.offboarding import family_notice_consumer  # noqa: PLC0415
 
     broker = InMemoryBroker(max_deliveries=3)
     runtime = ConsumerRuntime(worker_db, broker)
@@ -199,6 +204,8 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     grants = GrantService(audit)
     notifications = NotificationService(services.email, Publisher(services.redis))
     commissions = CommissionService(audit)
+    sealer = AuditSealer(services.store)
+    retention = RetentionService(audit, services.store)
     families = FamilyService(
         db=worker_db,
         audit=audit,
@@ -223,6 +230,11 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
         AttributionService(services.referral_tokens, audit).consumer(),
         FunnelService().consumer(),
         *commissions.consumers(),
+        family_notice_consumer(services.core),
+        TerminationService(audit).consumer(),
+        sealer.consumer(),
+        *AuditExporter(services.store).consumers(),
+        retention.consumer(),
     ):
         await runtime.register(consumer)
     relay = OutboxRelay(worker_db, broker)
@@ -235,6 +247,8 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
             self.grants = grants
             self.notifications = notifications
             self.commissions = commissions
+            self.sealer = sealer
+            self.retention = retention
             self.db = worker_db
 
         async def drain(self) -> None:

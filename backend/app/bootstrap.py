@@ -16,6 +16,8 @@ from argon2 import PasswordHasher
 from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 
+from app.audit.export import AuditExporter
+from app.audit.seal import AuditSealer
 from app.audit.writer import AuditWriter
 from app.authz.admin_context import AdminAuthenticator
 from app.authz.customer_context import CustomerAuthenticator
@@ -51,6 +53,8 @@ from app.modules.onboarding.profile import ProfileCrypto
 from app.modules.onboarding.service import OnboardingService
 from app.modules.onboarding.verifications import KycWorker
 from app.modules.organisations.admin_service import AdminOrgService
+from app.modules.organisations.termination import TerminationService
+from app.modules.privacy.retention import RetentionService
 from app.modules.readiness.service import ReadinessService
 from app.modules.referrals.attribution import AttributionService
 from app.modules.referrals.clicks import AttributionTokens, ClickService
@@ -60,6 +64,7 @@ from app.modules.requests.service import RequestService
 from app.modules.shares.rewrap import RewrapService
 from app.modules.shares.service import ShareService
 from app.modules.tasks.service import TaskService
+from app.modules.team.offboarding import OffboardingService, family_notice_consumer
 from app.modules.team.service import TeamService
 from app.ports.antivirus import Antivirus, ClamdAntivirus, FakeAntivirus
 from app.ports.bot import BotVerifier, DevBotVerifier, TurnstileVerifier
@@ -109,6 +114,8 @@ class Services:
     referral_codes: CodeService
     clicks: ClickService
     commissions: CommissionService
+    offboarding: OffboardingService
+    audit_exports: AuditExporter
     referral_tokens: AttributionTokens | None = None
     referral_edge_secret: bytes | None = None
     admin_auth: AdminAuthenticator | None = None
@@ -206,6 +213,11 @@ def build_worker_consumers(
         AttributionService(referral_tokens(settings, local=local), audit).consumer(),
         FunnelService().consumer(),
         *CommissionService(audit).consumers(),
+        family_notice_consumer(core),
+        TerminationService(audit).consumer(),
+        AuditSealer(store).consumer(),
+        *AuditExporter(store).consumers(),
+        RetentionService(audit, store).consumer(),
     ]
 
 
@@ -384,6 +396,8 @@ def build_services(
         referral_codes=CodeService(audit),
         clicks=ClickService(tokens, limiter),
         commissions=CommissionService(audit),
+        audit_exports=AuditExporter(store),
+        offboarding=OffboardingService(audit=audit, identity=identity, grants=GrantService(audit), core=core),
         referral_tokens=tokens,
         referral_edge_secret=_edge_secret(settings),
         customer_auth=customer_auth,

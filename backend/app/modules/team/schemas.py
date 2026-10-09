@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.modules.onboarding.schemas import Phone, Strict, Text120
 
@@ -71,3 +71,57 @@ class RoleOut(BaseModel):
 
 class RoleList(BaseModel):
     data: list[RoleOut]
+
+
+# ---------------------------------------------------------------- offboarding (T-125)
+
+
+class FamilyMove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    family_link_id: str
+    to_user_id: str
+
+
+class RequestMove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_id: str
+    to_user_id: str
+
+
+class TaskMove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_id: str
+    to_user_id: str
+
+
+class Reassignments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    families: list[FamilyMove] = Field(default_factory=list, max_length=5000)
+    requests: list[RequestMove] = Field(default_factory=list, max_length=5000)
+    tasks: list[TaskMove] = Field(default_factory=list, max_length=5000)
+
+
+class OffboardIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reassignments: Reassignments = Field(default_factory=Reassignments)
+    reason: str | None = Field(default=None, pattern=r"^[A-Z][A-Z_]{2,40}$")
+
+
+class Unresolved(BaseModel):
+    type: str  # FAMILY | REQUEST | TASK
+    id: str
+    reason: str  # NOT_REASSIGNED | INVALID_RECEIVER
+
+
+class FollowUp(BaseModel):
+    """A family whose access was withdrawn: offer it a consent request to the replacement."""
+
+    family_id: str
+    replacement_user_id: str
+
+
+class OffboardOut(BaseModel):
+    offboarding_id: str | None
+    status: str  # COMPLETED | BLOCKED
+    unresolved: list[Unresolved]
+    follow_up: list[FollowUp]

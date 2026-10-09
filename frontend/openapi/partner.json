@@ -120,6 +120,51 @@
         "title": "ActivityList",
         "type": "object"
       },
+      "Actor": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "roles"
+        ],
+        "title": "Actor",
+        "type": "object"
+      },
       "Address": {
         "additionalProperties": false,
         "properties": {
@@ -374,6 +419,127 @@
           }
         },
         "title": "AssignmentPut",
+        "type": "object"
+      },
+      "AuditList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRow"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "title": "AuditList",
+        "type": "object"
+      },
+      "AuditRow": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__audit__router_partner__FamilyRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ip_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Prefix"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ObjectRef"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "permission_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permission Id"
+          },
+          "purpose_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose Code"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "occurred_at",
+          "event_type",
+          "actor",
+          "family",
+          "object",
+          "action",
+          "purpose_code",
+          "permission_id",
+          "result",
+          "request_id",
+          "ip_prefix"
+        ],
+        "title": "AuditRow",
         "type": "object"
       },
       "BankAccountOut": {
@@ -1947,6 +2113,157 @@
         "title": "EvidenceUploadRequest",
         "type": "object"
       },
+      "ExportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z_.]{1,60}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "family_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Id"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "pattern": "^(ALLOWED|DENIED|FAILED)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "ExportIn",
+        "type": "object"
+      },
+      "ExportOut": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Presigned, valid for 15 minutes; only for the requester.",
+            "title": "Download Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "row_count",
+          "sha256",
+          "download_url",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "ExportOut",
+        "type": "object"
+      },
       "FamilyList": {
         "additionalProperties": false,
         "properties": {
@@ -1968,30 +2285,23 @@
         "title": "FamilyList",
         "type": "object"
       },
-      "FamilyRef": {
+      "FamilyMove": {
         "additionalProperties": false,
         "properties": {
-          "display_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name"
+          "family_link_id": {
+            "title": "Family Link Id",
+            "type": "string"
           },
-          "id": {
-            "title": "Id",
+          "to_user_id": {
+            "title": "To User Id",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "display_name"
+          "family_link_id",
+          "to_user_id"
         ],
-        "title": "FamilyRef",
+        "title": "FamilyMove",
         "type": "object"
       },
       "FamilyRow": {
@@ -2264,6 +2574,25 @@
           "field_code"
         ],
         "title": "FieldItemIn",
+        "type": "object"
+      },
+      "FollowUp": {
+        "description": "A family whose access was withdrawn: offer it a consent request to the replacement.",
+        "properties": {
+          "family_id": {
+            "title": "Family Id",
+            "type": "string"
+          },
+          "replacement_user_id": {
+            "title": "Replacement User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family_id",
+          "replacement_user_id"
+        ],
+        "title": "FollowUp",
         "type": "object"
       },
       "ForgotPasswordRequest": {
@@ -3628,6 +3957,101 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "ObjectRef": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ObjectRef",
+        "type": "object"
+      },
+      "OffboardIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z][A-Z_]{2,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reassignments": {
+            "$ref": "#/components/schemas/Reassignments"
+          }
+        },
+        "title": "OffboardIn",
+        "type": "object"
+      },
+      "OffboardOut": {
+        "properties": {
+          "follow_up": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUp"
+            },
+            "title": "Follow Up",
+            "type": "array"
+          },
+          "offboarding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offboarding Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unresolved": {
+            "items": {
+              "$ref": "#/components/schemas/Unresolved"
+            },
+            "title": "Unresolved",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offboarding_id",
+          "status",
+          "unresolved",
+          "follow_up"
+        ],
+        "title": "OffboardOut",
+        "type": "object"
+      },
       "OnboardingOut": {
         "properties": {
           "agreements": {
@@ -4564,6 +4988,37 @@
         "title": "ReadinessPoint",
         "type": "object"
       },
+      "Reassignments": {
+        "additionalProperties": false,
+        "properties": {
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyMove"
+            },
+            "maxItems": 5000,
+            "title": "Families",
+            "type": "array"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestMove"
+            },
+            "maxItems": 5000,
+            "title": "Requests",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskMove"
+            },
+            "maxItems": 5000,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "Reassignments",
+        "type": "object"
+      },
       "ReferralList": {
         "additionalProperties": false,
         "properties": {
@@ -4846,6 +5301,25 @@
           "data"
         ],
         "title": "RequestList",
+        "type": "object"
+      },
+      "RequestMove": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "to_user_id": {
+            "title": "To User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "to_user_id"
+        ],
+        "title": "RequestMove",
         "type": "object"
       },
       "RequestOut": {
@@ -5840,6 +6314,25 @@
         "title": "TaskList",
         "type": "object"
       },
+      "TaskMove": {
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "to_user_id": {
+            "title": "To User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "to_user_id"
+        ],
+        "title": "TaskMove",
+        "type": "object"
+      },
       "TaskOut": {
         "additionalProperties": false,
         "properties": {
@@ -5894,7 +6387,7 @@
           "family": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FamilyRef"
+                "$ref": "#/components/schemas/app__modules__tasks__schemas__FamilyRef"
               },
               {
                 "type": "null"
@@ -6330,6 +6823,29 @@
         "title": "TotpEnrolResponse",
         "type": "object"
       },
+      "Unresolved": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reason"
+        ],
+        "title": "Unresolved",
+        "type": "object"
+      },
       "UserPatch": {
         "additionalProperties": false,
         "properties": {
@@ -6468,6 +6984,31 @@
           "status"
         ],
         "title": "VerificationOut",
+        "type": "object"
+      },
+      "app__audit__router_partner__FamilyRef": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "FamilyRef",
         "type": "object"
       },
       "app__modules__families__schemas__CategoryOut": {
@@ -6721,6 +7262,32 @@
         "title": "CommentOut",
         "type": "object"
       },
+      "app__modules__tasks__schemas__FamilyRef": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "FamilyRef",
+        "type": "object"
+      },
       "app__modules__team__schemas__RoleOut": {
         "properties": {
           "assignable": {
@@ -6922,6 +7489,257 @@
         "summary": "Accept Agreement",
         "tags": [
           "onboarding"
+        ]
+      }
+    },
+    "/api/v1/partner/audit": {
+      "get": {
+        "operationId": "search_audit_api_v1_partner_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Family Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z_.]{1,60}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(ALLOWED|DENIED|FAILED)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Result"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Audit",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/partner/audit/exports": {
+      "post": {
+        "operationId": "request_export_api_v1_partner_audit_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Export",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/partner/audit/exports/{export_id}": {
+      "get": {
+        "description": "Only the person who asked for an export may download it: the file names them.",
+        "operationId": "get_export_api_v1_partner_audit_exports__export_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Export",
+        "tags": [
+          "audit"
         ]
       }
     },
@@ -11698,6 +12516,59 @@
         "summary": "Attest Key",
         "tags": [
           "keys"
+        ]
+      }
+    },
+    "/api/v1/partner/team/{user_id}/offboard": {
+      "post": {
+        "description": "Offboard a member with a reassignment plan (T-125). BLOCKED changes nothing.",
+        "operationId": "offboard_api_v1_partner_team__user_id__offboard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffboardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Offboard",
+        "tags": [
+          "team"
         ]
       }
     },

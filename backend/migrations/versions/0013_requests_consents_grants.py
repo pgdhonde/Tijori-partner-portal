@@ -39,14 +39,14 @@ REQUEST_STATUSES = (
     "'DRAFT','SENT','VIEWED','PARTIALLY_COMPLETED','SUBMITTED','REVIEWED','ACCEPTED',"
     "'NEEDS_CLARIFICATION','CLOSED','CANCELLED'"
 )
-SCOPE_COLUMNS = """
-    scope_level text NOT NULL CHECK (scope_level IN ({scopes})),
+SCOPE_COLUMNS = f"""
+    scope_level text NOT NULL CHECK (scope_level IN ({SCOPES})),
     category_code text,
     asset_ref text CHECK (length(asset_ref) <= 200),
     section_code text,
     attribute_code text,
     document_ref text CHECK (length(document_ref) <= 200),
-""".format(scopes=SCOPES)
+"""
 
 # (table, customer may read, customer may insert, customer-updatable columns or None)
 CUSTOMER_ACCESS = [
@@ -60,7 +60,7 @@ CUSTOMER_ACCESS = [
         True,
         False,
         "status, decided_at, decided_by_customer_id, decision_manifest_sha256, approval_sig, updated_at, version",
-    ),  # fmt: skip
+    ),
     ("partner_consent_request_items", True, False, "decision, approved_subset"),
     ("partner_consent_request_recipients", True, False, None),
     (
@@ -68,7 +68,7 @@ CUSTOMER_ACCESS = [
         True,
         True,
         "status, revoked_at, revoked_by_type, revoked_by_id, revoked_reason, updated_at, version",
-    ),  # fmt: skip
+    ),
     ("partner_permission_events", True, True, None),
     # Activation at decision time: the PREPARED row gets its crypto metadata and becomes ACTIVE.
     (
@@ -77,7 +77,7 @@ CUSTOMER_ACCESS = [
         True,
         "status, crypto_version, nonce, auth_tag, content_sha256, inline_ciphertext, manifest, manifest_sig, "
         "issuer_customer_key_id",
-    ),  # fmt: skip
+    ),
     ("partner_share_grants", True, True, None),
     ("partner_wrapped_keys", True, True, "status, revoked_at"),
     ("partner_rewrap_requests", True, False, "status, completed_at"),
@@ -85,7 +85,7 @@ CUSTOMER_ACCESS = [
 WORKER_SYSTEM_READ = ("partner_consent_requests", "partner_permissions", "partner_rewrap_requests")
 
 
-def upgrade() -> None:
+def upgrade() -> None:  # noqa: PLR0915 - one migration per milestone
     # ---------------------------------------------------------------- purposes (T-085)
     op.execute("""
         CREATE TABLE partner_purposes (
@@ -124,7 +124,7 @@ def upgrade() -> None:
     )
     op.execute("GRANT INSERT, UPDATE (status) ON partner_purposes TO admin_partner_app")
 
-    # ---------------------------------------------------------------- requests (T-086–T-088)
+    # ---------------------------------------------------------------- requests (T-086 to T-088)
     op.execute("""
         CREATE TABLE partner_request_counters (
             org_id uuid PRIMARY KEY REFERENCES partner_organisations(id),
@@ -273,7 +273,7 @@ def upgrade() -> None:
         )
     """)
 
-    # ---------------------------------------------------------------- grants (T-091–T-093)
+    # ---------------------------------------------------------------- grants (T-091 to T-093)
     op.execute(f"""
         CREATE TABLE partner_permissions (
             id uuid PRIMARY KEY,

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import LargeBinary, SmallInteger, Text
+from sqlalchemy import BigInteger, Integer, LargeBinary, SmallInteger, Text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -40,3 +40,39 @@ class AuditEvent(Base):
     request_id: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     row_hash: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class AuditSeal(Base):
+    """One sealed window of the audit trail (T-127, REQ-AUD-005): a Merkle root over the window's
+    row hashes, chained to the previous seal. Every seal is also written to WORM storage."""
+
+    __tablename__ = "partner_audit_seals"
+
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    window_start: Mapped[datetime]
+    window_end: Mapped[datetime]
+    row_count: Mapped[int] = mapped_column(Integer)
+    merkle_root: Mapped[bytes] = mapped_column(LargeBinary)
+    prev_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    seal_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    worm_key: Mapped[str | None] = mapped_column(Text)
+    verified_at: Mapped[datetime | None]
+    created_at: Mapped[datetime]
+
+
+class AuditExport(Base):
+    """A requested audit export (T-127, REQ-AUD-006). The file is built by the worker."""
+
+    __tablename__ = "partner_audit_exports"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    org_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    requested_by: Mapped[uuid.UUID]
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(Text)
+    storage_key: Mapped[str | None] = mapped_column(Text)
+    row_count: Mapped[int | None] = mapped_column(Integer)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime]
+    completed_at: Mapped[datetime | None]

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -46,7 +47,18 @@ class ObjectStore(Protocol):
     def presign_upload(
         self, cls: BucketClass, key: str, *, size: int, content_type: str
     ) -> PresignedUpload: ...
-    def presign_download(self, cls: BucketClass, key: str, *, filename: str | None = None) -> str: ...
+    def presign_download(
+        self, cls: BucketClass, key: str, *, filename: str | None = None, ttl_s: int = DOWNLOAD_TTL_S
+    ) -> str: ...
+    async def write(
+        self,
+        cls: BucketClass,
+        key: str,
+        data: bytes,
+        *,
+        content_type: str,
+        retain_until: datetime | None = None,
+    ) -> None: ...
     async def head(self, cls: BucketClass, key: str) -> int | None: ...
     async def read(self, cls: BucketClass, key: str) -> bytes: ...
     async def copy(self, src: BucketClass, dst: BucketClass, key: str) -> None: ...
@@ -92,13 +104,41 @@ class S3ObjectStore:  # boto3 calls run in a thread: boto3 is synchronous
         )
         return PresignedUpload(key=key, url=post["url"], fields=dict(post["fields"]), expires_in=UPLOAD_TTL_S)
 
-    def presign_download(self, cls: BucketClass, key: str, *, filename: str | None = None) -> str:
+    def presign_download(
+        self, cls: BucketClass, key: str, *, filename: str | None = None, ttl_s: int = DOWNLOAD_TTL_S
+    ) -> str:
         params: dict[str, Any] = {"Bucket": self.bucket(cls), "Key": key, "ResponseCacheControl": "no-store"}
         if filename:
             safe = "".join(ch for ch in filename if ch.isalnum() or ch in "._- ")[:100] or "download"
             params["ResponseContentDisposition"] = f'attachment; filename="{safe}"'
-        url: str = self._s3.generate_presigned_url("get_object", Params=params, ExpiresIn=DOWNLOAD_TTL_S)
+        url: str = self._s3.generate_presigned_url("get_object", Params=params, ExpiresIn=ttl_s)
         return url
+
+    async def write(
+        self,
+        cls: BucketClass,
+        key: str,
+        data: bytes,
+        *,
+        content_type: str,
+        retain_until: datetime | None = None,
+    ) -> None:
+        """Server-side write (exports, audit seals). ``retain_until`` sets an Object Lock
+        COMPLIANCE retention: nobody, including the root account, can delete it before then."""
+        import asyncio  # noqa: PLC0415
+
+        extra: dict[str, Any] = {}
+        if retain_until is not None:
+            extra = {"ObjectLockMode": "COMPLIANCE", "ObjectLockRetainUntilDate": retain_until}
+        await asyncio.to_thread(
+            self._s3.put_object,
+            Bucket=self.bucket(cls),
+            Key=key,
+            Body=data,
+            ContentType=content_type,
+            ServerSideEncryption="aws:kms",
+            **extra,
+        )
 
     async def head(self, cls: BucketClass, key: str) -> int | None:
         import asyncio  # noqa: PLC0415
@@ -140,6 +180,7 @@ class MemoryObjectStore:
     def __init__(self, prefix: str = "tj") -> None:
         self._prefix = prefix
         self.objects: dict[tuple[str, str], bytes] = {}
+        self.retention: dict[tuple[str, str], datetime] = {}  # simulated Object Lock
 
     def bucket(self, cls: BucketClass) -> str:
         return f"{self._prefix}-{cls.value}"
@@ -149,8 +190,26 @@ class MemoryObjectStore:
             key, f"memory://{self.bucket(cls)}", {"key": key, "Content-Type": content_type}, UPLOAD_TTL_S
         )
 
-    def presign_download(self, cls: BucketClass, key: str, *, filename: str | None = None) -> str:
-        return f"memory://{self.bucket(cls)}/{key}?ttl={DOWNLOAD_TTL_S}"
+    def presign_download(
+        self, cls: BucketClass, key: str, *, filename: str | None = None, ttl_s: int = DOWNLOAD_TTL_S
+    ) -> str:
+        return f"memory://{self.bucket(cls)}/{key}?ttl={ttl_s}"
+
+    async def write(
+        self,
+        cls: BucketClass,
+        key: str,
+        data: bytes,
+        *,
+        content_type: str,
+        retain_until: datetime | None = None,
+    ) -> None:
+        where = (self.bucket(cls), key)
+        if where in self.retention and self.retention[where] > utcnow():
+            raise PermissionError("object is under retention")  # Object Lock refuses overwrites
+        self.objects[where] = data
+        if retain_until is not None:
+            self.retention[where] = retain_until
 
     def put(self, cls: BucketClass, key: str, data: bytes) -> None:
         self.objects[(self.bucket(cls), key)] = data
@@ -166,4 +225,7 @@ class MemoryObjectStore:
         self.objects[(self.bucket(dst), key)] = self.objects[(self.bucket(src), key)]
 
     async def delete(self, cls: BucketClass, key: str) -> None:
-        self.objects.pop((self.bucket(cls), key), None)
+        where = (self.bucket(cls), key)
+        if where in self.retention and self.retention[where] > utcnow():
+            raise PermissionError("object is under retention")  # as S3 Object Lock COMPLIANCE
+        self.objects.pop(where, None)

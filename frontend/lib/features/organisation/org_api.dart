@@ -239,6 +239,37 @@ class OrgApi {
         )).json,
       );
 
+  /// Offboards [userId] with a reassignment plan (T-125). The server answers
+  /// BLOCKED, changing nothing, until the plan covers all of their work.
+  Future<OffboardResult> offboard(
+    String userId, {
+    Map<String, String> families = const {},
+    Map<String, String> requests = const {},
+    Map<String, String> tasks = const {},
+    String? reason,
+  }) async => OffboardResult.fromJson(
+    await _api.post(
+      '/team/$userId/offboard',
+      body: {
+        'reassignments': {
+          'families': [
+            for (final e in families.entries)
+              {'family_link_id': e.key, 'to_user_id': e.value},
+          ],
+          'requests': [
+            for (final e in requests.entries)
+              {'request_id': e.key, 'to_user_id': e.value},
+          ],
+          'tasks': [
+            for (final e in tasks.entries)
+              {'task_id': e.key, 'to_user_id': e.value},
+          ],
+        },
+        'reason': ?reason,
+      },
+    ),
+  );
+
   Future<List<DeviceKeyInfo>> memberKeys(String userId) async => [
     for (final k in (await _api.get('/team/$userId/keys'))['data'] as List)
       DeviceKeyInfo.fromJson(k as Map<String, dynamic>),
@@ -294,3 +325,44 @@ class OrgApi {
 final orgApiProvider = Provider<OrgApi>(
   (ref) => OrgApi(ref.watch(apiClientProvider)),
 );
+
+/// One piece of work that still needs a new owner before offboarding.
+class Unresolved {
+  const Unresolved(this.type, this.id, this.reason);
+  factory Unresolved.fromJson(Map<String, dynamic> json) => Unresolved(
+    json['type'] as String,
+    json['id'] as String,
+    json['reason'] as String,
+  );
+
+  /// FAMILY, REQUEST or TASK.
+  final String type;
+  final String id;
+  final String reason;
+}
+
+class OffboardResult {
+  const OffboardResult(this.status, this.unresolved, this.followUp);
+  factory OffboardResult.fromJson(Map<String, dynamic> json) => OffboardResult(
+    json['status'] as String,
+    [
+      for (final u in json['unresolved'] as List<dynamic>)
+        Unresolved.fromJson(u as Map<String, dynamic>),
+    ],
+    [
+      for (final f in json['follow_up'] as List<dynamic>)
+        (
+          (f as Map<String, dynamic>)['family_id'] as String,
+          f['replacement_user_id'] as String,
+        ),
+    ],
+  );
+
+  /// COMPLETED or BLOCKED.
+  final String status;
+  final List<Unresolved> unresolved;
+
+  /// Families whose access was withdrawn, with who took them over: offer
+  /// each a new consent request (the family must approve).
+  final List<(String, String)> followUp;
+}

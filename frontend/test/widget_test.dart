@@ -12,8 +12,8 @@ void main() {
       expect(find.widgetWithText(ListTile, item.label), findsOneWidget);
     }
     await tester.tap(
-      find.widgetWithText(ListTile, 'Audit logs'),
-    ); // not built yet (M6)
+      find.widgetWithText(ListTile, 'Support'),
+    ); // not built yet (Phase 2)
     await tester.pumpAndSettle();
     expect(find.text(PlaceholderPage.notBuiltMessage), findsOneWidget);
   });

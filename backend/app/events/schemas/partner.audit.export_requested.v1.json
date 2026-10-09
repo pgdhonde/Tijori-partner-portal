@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.audit.export_requested v1",
+  "description": "A partner asked for an audit export (T-127). Consumers: the audit exporter (worker).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["export_id", "requested_by"],
+  "properties": {
+    "export_id": {"type": "string", "format": "uuid"},
+    "requested_by": {"type": "string", "format": "uuid"}
+  }
+}

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, SmallInteger, Text
+from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Integer, SmallInteger, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -101,3 +101,14 @@ class Referral(UUIDv7PK, OrgScoped, Timestamps, Versioned, Base):
     flagged_reason: Mapped[str | None] = mapped_column(Text)
     plan_code: Mapped[str | None] = mapped_column(Text)
     first_paid_at: Mapped[datetime | None]
+
+
+class ReferralClickDaily(Base):
+    """Daily click counts per code, kept after raw clicks are purged (T-129, design §18.4)."""
+
+    __tablename__ = "partner_referral_click_daily"
+
+    code_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("partner_referral_codes.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("partner_organisations.id"))
+    clicks: Mapped[int] = mapped_column(Integer)

@@ -98,4 +98,8 @@ JOBS: list[Job] = [
     Job("notifications.deliver", timedelta(minutes=1)),
     Job("dashboard.refresh_counters", timedelta(hours=1)),
     Job("commissions.approve_due", timedelta(hours=24)),
+    Job("audit.seal", timedelta(minutes=5)),
+    Job("audit.verify_seals", timedelta(hours=24)),
+    Job("audit.worm_export", timedelta(hours=24)),
+    Job("privacy.retention", timedelta(hours=24)),
 ]

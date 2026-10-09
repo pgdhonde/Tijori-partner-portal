@@ -186,6 +186,7 @@ _PATH_PREFIXES = {
     "{request_id}": Prefix.REQUEST,
     "{task_id}": Prefix.TASK,
     "{referral_link_id}": Prefix.REFERRAL_LINK,
+    "{export_id}": Prefix.AUDIT_EXPORT,
 }
 
 

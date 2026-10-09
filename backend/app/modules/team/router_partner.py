@@ -21,6 +21,7 @@ from app.modules.keys.models import KeyStatus, UserKey
 from app.modules.organisations.models import Branch, Team, TeamMember
 from app.modules.team import schemas as sc
 from app.modules.team.models import PartnerUser, Role, UserRole
+from app.modules.team.offboarding import parse_plan
 from app.modules.team.service import TeamService, can_assign, role_catalogue, team_branches
 from app.ports.email import EmailMessage
 
@@ -231,6 +232,40 @@ async def put_roles(
         await team.set_roles(s, principal, uid, body.roles, request_meta(request))
         await s.flush()
         return (await _members(s, [uid]))[0]
+
+
+@router.post("/team/{user_id}/offboard", status_code=202)
+async def offboard(
+    user_id: str,
+    body: sc.OffboardIn,
+    request: Request,
+    principal: Principal = authorize(Capability.USER_OFFBOARD),
+) -> sc.OffboardOut:
+    """Offboard a member with a reassignment plan (T-125). BLOCKED changes nothing."""
+    svc: Any = services_of(request)
+    uid = _user_id(user_id)
+    async with svc.db.transaction(principal.ctx.rls) as s:
+        user = (
+            await s.execute(select(PartnerUser).where(PartnerUser.id == uid).with_for_update())
+        ).scalar_one_or_none()
+        if user is None:
+            raise DomainError(ErrorCode.RESOURCE_NOT_FOUND)
+        outcome = await svc.offboarding.offboard(
+            s,
+            principal,
+            user,
+            parse_plan(body.reassignments.model_dump()),
+            body.reason,
+            request_meta(request),
+        )
+    return sc.OffboardOut(
+        offboarding_id=encode_id(Prefix.AUDIT_EVENT, outcome.offboarding_id)
+        if outcome.offboarding_id
+        else None,
+        status=outcome.status,
+        unresolved=[sc.Unresolved(**u) for u in outcome.unresolved],
+        follow_up=[sc.FollowUp(**f) for f in outcome.families_withdrawn],
+    )
 
 
 @router.get("/roles")

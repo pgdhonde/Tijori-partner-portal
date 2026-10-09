@@ -85,6 +85,7 @@ class Instruments:
     share_key_released: Any
     share_integrity_failures: Any
     audit_write_failures: Any
+    audit_seal_failures: Any
 
 
 def _instruments(meter: metrics.Meter) -> Instruments:
@@ -103,6 +104,7 @@ def _instruments(meter: metrics.Meter) -> Instruments:
         share_key_released=meter.create_counter("share_key_released_total"),
         share_integrity_failures=meter.create_counter("share_integrity_failures_total"),
         audit_write_failures=meter.create_counter("audit_write_failures_total"),
+        audit_seal_failures=meter.create_counter("audit_seal_failures_total"),
     )
 
 
