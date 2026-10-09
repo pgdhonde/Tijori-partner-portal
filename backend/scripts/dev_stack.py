@@ -20,6 +20,7 @@ import asyncio
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
@@ -134,6 +135,21 @@ async def seed(services: object) -> None:
     print(text)
 
 
+async def seed_referral_link(services: object, email: str) -> None:
+    """The demo organisation's default referral link (M5). Idempotent, so existing dev
+    databases gain it too; deployed stacks issue it from the partner.org.activated consumer."""
+    from sqlalchemy import text  # noqa: PLC0415
+
+    from app.core.config import Surface  # noqa: PLC0415
+    from app.core.db import RlsContext  # noqa: PLC0415
+
+    svc: Any = services
+    async with svc.db.transaction(RlsContext(Surface.PARTNER, None)) as s:
+        org = (await s.execute(text("SELECT org_id FROM auth_find_login(:e)"), {"e": email})).scalar_one()
+    async with svc.db.transaction(RlsContext(Surface.PARTNER, org)) as s:
+        await svc.referral_codes.issue_default(s, org)
+
+
 def dev_keys() -> dict[str, str]:
     """Stable dev-only keys, so data encrypted in one run can be read in the next."""
     import base64  # noqa: PLC0415
@@ -148,6 +164,9 @@ def dev_keys() -> dict[str, str]:
         }
         path.write_text(json.dumps(keys), encoding="utf-8")
     loaded: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    if "referral_token_key" not in loaded:  # added in M5; older dev key files gain it here
+        loaded["referral_token_key"] = base64.b64encode(secrets.token_bytes(32)).decode()
+        path.write_text(json.dumps(loaded), encoding="utf-8")
     return loaded
 
 
@@ -176,6 +195,7 @@ def serve(cluster: pg.PgCluster, port: int) -> None:
 
         await seed(services)
         await seed_families(services, DEMO_EMAIL)  # demo families for the M3 screens
+        await seed_referral_link(services, DEMO_EMAIL)  # the default referral link (M5)
         await services.db.dispose()  # the server runs on a different event loop
 
     asyncio.run(seed_then_release())

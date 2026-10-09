@@ -97,4 +97,5 @@ JOBS: list[Job] = [
     Job("notifications.tasks_due", timedelta(minutes=15)),
     Job("notifications.deliver", timedelta(minutes=1)),
     Job("dashboard.refresh_counters", timedelta(hours=1)),
+    Job("commissions.approve_due", timedelta(hours=24)),
 ]

@@ -185,6 +185,7 @@ _PATH_PREFIXES = {
     "{share_id}": Prefix.SHARE,
     "{request_id}": Prefix.REQUEST,
     "{task_id}": Prefix.TASK,
+    "{referral_link_id}": Prefix.REFERRAL_LINK,
 }
 
 

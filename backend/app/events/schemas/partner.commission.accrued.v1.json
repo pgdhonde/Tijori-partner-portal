@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.commission.accrued v1",
+  "description": "A commission ledger entry was created. Consumers: dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commission_id",
+    "referral_id",
+    "entry_type",
+    "status",
+    "amount_minor"
+  ],
+  "properties": {
+    "commission_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "referral_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "entry_type": {
+      "enum": [
+        "ACCRUAL",
+        "REVERSAL",
+        "ADJUSTMENT"
+      ]
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "ON_HOLD",
+        "REVERSED",
+        "PAID"
+      ]
+    },
+    "amount_minor": {
+      "type": "integer"
+    }
+  }
+}

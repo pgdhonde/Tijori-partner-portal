@@ -102,7 +102,11 @@ TEMPLATES: dict[str, Template] = {
             coalesce_s=300,
         ),
         Template(
-            "COMMISSION_APPROVED", "Commission approved", "A commission was approved.", "/revenue/commissions"
+            "COMMISSION_APPROVED",
+            "Commission approved",
+            "One or more commissions were approved.",
+            "/revenue/commissions",
+            coalesce_s=3600,  # the daily approval run may approve many entries at once
         ),
         Template(
             "NEW_DEVICE",

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.commission.approved v1",
+  "description": "A commission was approved after its hold period, or by Tijori finance. Consumers: notifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commission_id",
+    "actor_type"
+  ],
+  "properties": {
+    "commission_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actor_type": {
+      "enum": [
+        "SYSTEM",
+        "ADMIN"
+      ]
+    }
+  }
+}

@@ -138,7 +138,7 @@ resource "aws_secretsmanager_secret_version" "db" {
 # rotated by the security team; Terraform only creates the empty containers.
 resource "aws_secretsmanager_secret" "app" {
   # checkov:skip=CKV2_AWS_57: App keys rotate with overlapping key IDs (JWT kid, cursor dual-key), done by the security team, not a Lambda.
-  for_each   = toset(["jwt-signing-keys", "blind-index-key", "cursor-hmac-key"])
+  for_each   = toset(["jwt-signing-keys", "blind-index-key", "cursor-hmac-key", "referral-token-key", "referral-edge-secret"])
   name       = "${local.name}/app/${each.value}"
   kms_key_id = module.kms.key_arns["secrets"]
 }
@@ -299,11 +299,13 @@ locals {
     TJ_FORWARDED_ALLOW_IPS     = var.vpc_cidr
   }
   app_secrets = {
-    TJ_JWT_SIGNING_KEYS = aws_secretsmanager_secret.app["jwt-signing-keys"].arn
-    TJ_BLIND_INDEX_KEY  = aws_secretsmanager_secret.app["blind-index-key"].arn
-    TJ_CURSOR_HMAC_KEY  = aws_secretsmanager_secret.app["cursor-hmac-key"].arn
-    TJ_REDIS_URL        = module.cache.auth_secret_arn
-    TJ_AMQP_URL         = module.mq.credentials_secret_arn
+    TJ_JWT_SIGNING_KEYS     = aws_secretsmanager_secret.app["jwt-signing-keys"].arn
+    TJ_BLIND_INDEX_KEY      = aws_secretsmanager_secret.app["blind-index-key"].arn
+    TJ_CURSOR_HMAC_KEY      = aws_secretsmanager_secret.app["cursor-hmac-key"].arn
+    TJ_REFERRAL_TOKEN_KEY   = aws_secretsmanager_secret.app["referral-token-key"].arn
+    TJ_REFERRAL_EDGE_SECRET = aws_secretsmanager_secret.app["referral-edge-secret"].arn
+    TJ_REDIS_URL            = module.cache.auth_secret_arn
+    TJ_AMQP_URL             = module.mq.credentials_secret_arn
   }
 }
 

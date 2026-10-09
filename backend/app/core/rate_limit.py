@@ -68,6 +68,10 @@ POLICIES: dict[str, Policy] = {
         Policy("customer_link_claim", 10, 600, fail_closed=True),
         # REQ-CONS-008: at most 5 consent requests per partner user per family per day.
         Policy("consent_request_user_family", 5, 86_400, fail_closed=True),
+        # Referral clicks (T-116): per visitor, so codes cannot be enumerated at a useful rate.
+        # Open on Redis failure: a click is not a security decision, and the edge dedupes too.
+        Policy("referral_click_visitor", 30, 600),
+        Policy("referral_link_create_user", 20, 3600, fail_closed=True),
         Policy("general_user", 600, 60),
     )
 }

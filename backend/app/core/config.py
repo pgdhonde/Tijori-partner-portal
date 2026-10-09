@@ -101,6 +101,13 @@ class Settings(BaseSettings):
     local_data_key: SecretStr | None = None  # base64, 32 bytes
     blind_index_key: SecretStr | None = None  # base64, >= 32 bytes
     cursor_hmac_key: SecretStr | None = None  # base64, >= 32 bytes
+    # Referrals (T-116): signs attribution tokens (base64, >= 32 bytes), and authenticates the
+    # Cloudflare Worker's click calls. Without them in a deployed env, clicks fail closed (503) and
+    # signups are not attributed.
+    referral_token_key: SecretStr | None = None
+    referral_edge_secret: SecretStr | None = None
+    referral_link_base: str = "https://tijori.ai/r"
+    referral_landing_url: str = "https://tijori.ai/join"
 
     # ------------------------------------------------------------ authentication (design §6)
     argon2_time_cost: int = Field(default=3, ge=1)

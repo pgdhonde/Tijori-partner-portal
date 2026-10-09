@@ -3,7 +3,9 @@
 * Every counter and list is computed inside the caller's visibility; a widget the caller lacks
   the capability for is **omitted**, not zeroed (REQ-DASH-002). Empty widgets are explicit zeros
   and empty lists (REQ-DASH-006).
-* Revenue and commission counters arrive with M5 (T-122); unread messages with P2 messaging.
+* Revenue counters (M5): ``new_referrals_30d`` needs ``referral.read``; revenue this (Indian
+  calendar) month and approved commission payable need ``commission.read``. Unread messages
+  arrive with P2 messaging.
 * Cached per user for 60 s in Redis, keyed with the user's and organisation's authz versions so
   a role change invalidates it at once; ``freshness_s`` reports the age. Without Redis the live
   path is used.
@@ -27,6 +29,8 @@ from app.authz.visibility import scoped_link_ids, visible_link_ids
 from app.core.clock import utcnow
 from app.core.ids import Prefix, encode_id
 from app.core.logging import get_logger
+from app.modules.commissions.engine import period_start
+from app.modules.commissions.models import Commission, EntryStatus
 from app.modules.consents.models import ConsentRequest, ConsentStatus
 from app.modules.dashboard import nba
 from app.modules.families.models import (
@@ -38,6 +42,7 @@ from app.modules.families.models import (
 )
 from app.modules.grants.evaluate import active_now
 from app.modules.grants.models import Grant
+from app.modules.referrals.models import Referral, ReferralEvent
 from app.modules.requests.models import InformationRequest, RequestStatus
 from app.modules.shares.models import ShareEnvelope, ShareGrant
 from app.modules.tasks.models import Task, TaskStatus
@@ -360,6 +365,30 @@ class DashboardService:
                         "shared_at": env.created_at,
                     }
                 )
+
+        if Capability.REFERRAL_READ in caps:
+            counters["new_referrals_30d"] = await count(
+                select(func.count())
+                .select_from(Referral)
+                .where(
+                    Referral.org_id == principal.ctx.org_id, Referral.attributed_at > now - timedelta(days=30)
+                )
+            )
+
+        if Capability.COMMISSION_READ in caps:
+            month_start = period_start(now, "PAID_REFERRALS_CALENDAR_MONTH")
+            counters["revenue_this_month_minor"] = await count(
+                select(func.coalesce(func.sum(ReferralEvent.net_minor), 0)).where(
+                    ReferralEvent.org_id == principal.ctx.org_id,
+                    ReferralEvent.type.in_(("PAYMENT", "RENEWAL", "REFUND")),
+                    ReferralEvent.occurred_at >= month_start,
+                )
+            )
+            counters["commission_payable_minor"] = await count(
+                select(func.coalesce(func.sum(Commission.amount_minor), 0)).where(
+                    Commission.org_id == principal.ctx.org_id, Commission.status == EntryStatus.APPROVED
+                )
+            )
 
         out: dict[str, Any] = json.loads(
             json.dumps(

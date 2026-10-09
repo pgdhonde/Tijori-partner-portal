@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.commission.held v1",
+  "description": "Tijori finance put a commission on hold. Consumers: dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commission_id",
+    "reason_code"
+  ],
+  "properties": {
+    "commission_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z_]{2,40}$"
+    }
+  }
+}

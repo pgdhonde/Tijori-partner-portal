@@ -883,6 +883,79 @@
         "title": "ChecklistOut",
         "type": "object"
       },
+      "ClickIn": {
+        "additionalProperties": false,
+        "description": "Sent by the edge Worker only; signed with the shared edge secret.",
+        "properties": {
+          "bot_score": {
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Bot Score",
+            "type": "integer"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{1,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "code": {
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "visitor_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Visitor Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "visitor_hash",
+          "bot_score"
+        ],
+        "title": "ClickIn",
+        "type": "object"
+      },
+      "ClickOut": {
+        "additionalProperties": false,
+        "properties": {
+          "deduplicated": {
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "landing_url": {
+            "title": "Landing Url",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set as the tj_ref cookie; null for bot traffic.",
+            "title": "Token"
+          }
+        },
+        "required": [
+          "token",
+          "landing_url",
+          "deduplicated"
+        ],
+        "title": "ClickOut",
+        "type": "object"
+      },
       "CommentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1667,6 +1740,110 @@
         "title": "EndorsementIn",
         "type": "object"
       },
+      "EntryList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/EntryOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "title": "EntryList",
+        "type": "object"
+      },
+      "EntryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "entry_type": {
+            "title": "Entry Type",
+            "type": "string"
+          },
+          "hold_until": {
+            "format": "date-time",
+            "title": "Hold Until",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanRef"
+          },
+          "referral_id": {
+            "title": "Referral Id",
+            "type": "string"
+          },
+          "reverses_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reverses Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "entry_type",
+          "amount_minor",
+          "currency",
+          "status",
+          "hold_until",
+          "approved_at",
+          "source",
+          "plan",
+          "line_id",
+          "referral_id",
+          "reverses_id"
+        ],
+        "title": "EntryOut",
+        "type": "object"
+      },
       "EvidenceOut": {
         "properties": {
           "content_type": {
@@ -2103,6 +2280,46 @@
           "email"
         ],
         "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "Funnel": {
+        "additionalProperties": false,
+        "properties": {
+          "activations": {
+            "title": "Activations",
+            "type": "integer"
+          },
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "conversion_rate": {
+            "description": "paid / clicks, 0 when there are no clicks.",
+            "title": "Conversion Rate",
+            "type": "number"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "signups": {
+            "title": "Signups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clicks",
+          "leads",
+          "signups",
+          "activations",
+          "paid",
+          "conversion_rate"
+        ],
+        "title": "Funnel",
         "type": "object"
       },
       "GrantList": {
@@ -2747,6 +2964,43 @@
         "title": "KeyRegistration",
         "type": "object"
       },
+      "LinkCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{1,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Code"
+          },
+          "kind": {
+            "enum": [
+              "CAMPAIGN",
+              "USER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "LinkCreate",
+        "type": "object"
+      },
       "LinkInfo": {
         "additionalProperties": false,
         "properties": {
@@ -2804,6 +3058,105 @@
           "team_id"
         ],
         "title": "LinkInfo",
+        "type": "object"
+      },
+      "LinkList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "limit": {
+            "description": "The tier's max_referral_links; every link counts, the default too.",
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "limit"
+        ],
+        "title": "LinkList",
+        "type": "object"
+      },
+      "LinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Code"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "label",
+          "campaign_code",
+          "owner_user_id",
+          "url",
+          "status",
+          "created_at"
+        ],
+        "title": "LinkOut",
         "type": "object"
       },
       "ListOf_BranchOut_": {
@@ -3186,6 +3539,26 @@
           "due_at"
         ],
         "title": "NextAction",
+        "type": "object"
+      },
+      "NextPayout": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "estimated_minor": {
+            "title": "Estimated Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "estimated_minor"
+        ],
+        "title": "NextPayout",
         "type": "object"
       },
       "NotificationList": {
@@ -3927,6 +4300,25 @@
         "title": "PartnerApplicationRequest",
         "type": "object"
       },
+      "PlanRef": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "version"
+        ],
+        "title": "PlanRef",
+        "type": "object"
+      },
       "PreferenceIn": {
         "additionalProperties": false,
         "properties": {
@@ -4170,6 +4562,91 @@
           "overall"
         ],
         "title": "ReadinessPoint",
+        "type": "object"
+      },
+      "ReferralList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReferralRow"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/Funnel"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "funnel",
+          "data",
+          "page"
+        ],
+        "title": "ReferralList",
+        "type": "object"
+      },
+      "ReferralRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attributed_at": {
+            "format": "date-time",
+            "title": "Attributed At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "family_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while the family's link is ACTIVE.",
+            "title": "Family Display Name"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "plan_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Code"
+          },
+          "referral_id": {
+            "title": "Referral Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "referral_id",
+          "stage",
+          "attributed_at",
+          "family_display_name",
+          "plan_code",
+          "code",
+          "flagged"
+        ],
+        "title": "ReferralRow",
         "type": "object"
       },
       "Registration": {
@@ -5133,6 +5610,26 @@
         "title": "SharedDocument",
         "type": "object"
       },
+      "SourceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "occurred_at"
+        ],
+        "title": "SourceOut",
+        "type": "object"
+      },
       "StepUpRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5170,6 +5667,76 @@
           "step_up_valid_until"
         ],
         "title": "StepUpResponse",
+        "type": "object"
+      },
+      "Summary": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_minor": {
+            "title": "Approved Minor",
+            "type": "integer"
+          },
+          "commission_earned_minor": {
+            "description": "Every ledger entry, reversals included.",
+            "title": "Commission Earned Minor",
+            "type": "integer"
+          },
+          "conversion_rate": {
+            "description": "paid_customers / total_referrals, 0 when there are none.",
+            "title": "Conversion Rate",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "next_payout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextPayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Payouts arrive in Phase 2; null until then."
+          },
+          "paid_customers": {
+            "title": "Paid Customers",
+            "type": "integer"
+          },
+          "paid_minor": {
+            "title": "Paid Minor",
+            "type": "integer"
+          },
+          "pending_minor": {
+            "description": "PENDING and ON_HOLD entries.",
+            "title": "Pending Minor",
+            "type": "integer"
+          },
+          "revenue_generated_minor": {
+            "description": "Referred customers' payments net of tax, less refunds.",
+            "title": "Revenue Generated Minor",
+            "type": "integer"
+          },
+          "total_referrals": {
+            "title": "Total Referrals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_referrals",
+          "paid_customers",
+          "conversion_rate",
+          "revenue_generated_minor",
+          "commission_earned_minor",
+          "approved_minor",
+          "pending_minor",
+          "paid_minor",
+          "next_payout",
+          "currency"
+        ],
+        "title": "Summary",
         "type": "object"
       },
       "TaskCreate": {
@@ -6916,6 +7483,111 @@
         "summary": "Catalog",
         "tags": [
           "requests"
+        ]
+      }
+    },
+    "/api/v1/partner/commissions": {
+      "get": {
+        "operationId": "list_commissions_api_v1_partner_commissions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(PENDING|APPROVED|ON_HOLD|REVERSED|PAID)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Commissions",
+        "tags": [
+          "commissions"
+        ]
+      }
+    },
+    "/api/v1/partner/commissions/summary": {
+      "get": {
+        "operationId": "commission_summary_api_v1_partner_commissions_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Commission Summary",
+        "tags": [
+          "commissions"
         ]
       }
     },
@@ -9694,6 +10366,234 @@
         ]
       }
     },
+    "/api/v1/partner/referrals": {
+      "get": {
+        "operationId": "list_referrals_api_v1_partner_referrals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Referrals",
+        "tags": [
+          "referrals"
+        ]
+      }
+    },
+    "/api/v1/partner/referrals/links": {
+      "get": {
+        "operationId": "list_links_api_v1_partner_referrals_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Links",
+        "tags": [
+          "referrals"
+        ]
+      },
+      "post": {
+        "operationId": "create_link_api_v1_partner_referrals_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Link",
+        "tags": [
+          "referrals"
+        ]
+      }
+    },
+    "/api/v1/partner/referrals/links/{referral_link_id}/qr": {
+      "get": {
+        "operationId": "link_qr_api_v1_partner_referrals_links__referral_link_id__qr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referral_link_id",
+            "required": true,
+            "schema": {
+              "title": "Referral Link Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "svg",
+              "pattern": "^(svg|png)$",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Qr",
+        "tags": [
+          "referrals"
+        ]
+      }
+    },
     "/api/v1/partner/requests": {
       "get": {
         "operationId": "list_requests_api_v1_partner_requests_get",
@@ -10889,6 +11789,47 @@
           }
         },
         "summary": "Apply",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/public/referrals/click": {
+      "post": {
+        "operationId": "click_api_v1_public_referrals_click_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Click",
         "tags": [
           "public"
         ]

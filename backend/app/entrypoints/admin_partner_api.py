@@ -12,6 +12,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.bootstrap import Services, build_app, build_services
 from app.core.config import Settings, Surface, get_settings
+from app.modules.commissions.router_admin import router as commissions_admin_router
 from app.modules.dashboard.router_admin import router as nba_admin_router
 from app.modules.onboarding.router_admin import router as onboarding_admin_router
 from app.modules.organisations.router_admin import router as organisations_admin_router
@@ -19,7 +20,12 @@ from app.modules.organisations.router_admin import router as organisations_admin
 SURFACE = Surface.ADMIN
 
 # Routers for this surface only. Modules register theirs here as they are built.
-ROUTERS: tuple[APIRouter, ...] = (organisations_admin_router, onboarding_admin_router, nba_admin_router)
+ROUTERS: tuple[APIRouter, ...] = (
+    organisations_admin_router,
+    onboarding_admin_router,
+    nba_admin_router,
+    commissions_admin_router,
+)
 
 
 def build(settings: Settings | None = None, services: Services | None = None) -> FastAPI:

@@ -82,6 +82,10 @@ class ApiClient {
 
   Future<void> delete(String path) => _send('DELETE', path);
 
+  /// A binary download (a QR code image), authorised like any other call.
+  Future<List<int>> getBytes(String path) async =>
+      (await _send('GET', path)).bodyBytes;
+
   /// Any method, with extra headers (If-Match, Idempotency-Key), returning
   /// the body and ETag.
   Future<ApiResult> request(

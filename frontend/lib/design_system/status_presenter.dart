@@ -16,6 +16,8 @@ enum StatusKind {
   deviceKey,
   checklistItem,
   permissionStatus,
+  commission,
+  referralStage,
 }
 
 @immutable
@@ -159,6 +161,25 @@ abstract final class StatusPresenter {
       'PENDING': StatusView('Access requested', TjTone.info, _pending),
       'ACTIVE': StatusView('Access granted', TjTone.success, _ok),
       'ACTIVE_EXPIRING': StatusView('Access expiring', TjTone.warning, _warn),
+    },
+    // Ledger entries (design §15.10).
+    StatusKind.commission: {
+      'PENDING': StatusView('Pending', TjTone.info, _pending),
+      'APPROVED': StatusView('Approved', TjTone.success, _ok),
+      'ON_HOLD': StatusView(
+        'On hold',
+        TjTone.warning,
+        Icons.pause_circle_outline,
+      ),
+      'REVERSED': StatusView('Reversed', TjTone.neutral, Icons.undo),
+      'PAID': StatusView('Paid', TjTone.success, _done),
+    },
+    StatusKind.referralStage: {
+      'SIGNUP': StatusView('Signed up', TjTone.info, Icons.person_add_alt),
+      'ACTIVATION': StatusView('Activated', TjTone.info, _ok),
+      'SUBSCRIPTION': StatusView('Subscribed', TjTone.success, _ok),
+      'PAYMENT': StatusView('Paid', TjTone.success, _done),
+      'RENEWAL': StatusView('Renewed', TjTone.success, _done),
     },
   };
 

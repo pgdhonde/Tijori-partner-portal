@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.referral.signup v1",
+  "description": "A customer signed up through a partner's referral link and the attribution was locked. Consumers: dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "referral_id",
+    "code_id",
+    "flagged"
+  ],
+  "properties": {
+    "referral_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "code_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "flagged": {
+      "type": "boolean"
+    }
+  }
+}

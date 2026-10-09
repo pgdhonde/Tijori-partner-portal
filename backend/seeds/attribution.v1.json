@@ -1,0 +1,11 @@
+{
+  "$comment": "Default attribution rule (T-117, REQ-REF-003). Seeded by migration 0015; later versions are published through the admin API and never edited. Validated by app/modules/referrals/attribution.py.",
+  "version": 1,
+  "rule": {
+    "model": "LAST_VALID_TOUCH",
+    "window_days": 90,
+    "require_active_org": true,
+    "max_signups_per_click": 1,
+    "velocity": { "window_hours": 24, "max_signups_per_code": 20 }
+  }
+}

@@ -167,4 +167,16 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ),
     ("GET", "/api/v1/partner/events/stream"): Spec("session"),
     ("GET", "/api/v1/partner/dashboard"): Spec("capability", capability="dashboard.read"),
+    # ---------------------------------------------------------------- M5: referrals, commissions
+    ("POST", "/api/v1/public/referrals/click"): Spec("public"),
+    ("GET", "/api/v1/partner/referrals"): Spec("capability", capability="referral.read"),
+    ("GET", "/api/v1/partner/referrals/links"): Spec("capability", capability="referral.read"),
+    ("POST", "/api/v1/partner/referrals/links"): Spec(
+        "capability", capability="referral.manage", body={"kind": "USER", "label": "Mine"}
+    ),
+    ("GET", "/api/v1/partner/referrals/links/{referral_link_id}/qr"): Spec(
+        "capability", capability="referral.read"
+    ),
+    ("GET", "/api/v1/partner/commissions"): Spec("capability", capability="commission.read"),
+    ("GET", "/api/v1/partner/commissions/summary"): Spec("capability", capability="commission.read"),
 }

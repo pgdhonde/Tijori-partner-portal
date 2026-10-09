@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tijori_partner/core/api/api_client.dart';
+import 'package:tijori_partner/core/money.dart';
 import 'package:tijori_partner/design_system/components/tj_display.dart';
 import 'package:tijori_partner/design_system/components/tj_feedback.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
@@ -23,7 +24,17 @@ const _tiles = <String, (String, String)>{
     'Access ending this week',
     '/compliance/permissions',
   ),
+  'new_referrals_30d': ('New referrals (30 days)', '/referrals'),
+  'revenue_this_month_minor': (
+    'Referral revenue this month',
+    '/revenue/earnings',
+  ),
+  'commission_payable_minor': ('Commission approved', '/revenue/commissions'),
 };
+
+/// Counters ending in `_minor` are amounts in paise.
+String _tileValue(String key, int value) =>
+    key.endsWith('_minor') ? formatInr(value, paise: false) : '$value';
 
 class Dashboard {
   const Dashboard(this.counters, this.lists, this.freshness);
@@ -96,7 +107,7 @@ class DashboardScreen extends ConsumerWidget {
                 width: 220,
                 child: TjStatTile(
                   label: entry.value.$1,
-                  value: '${d.counters[entry.key]}',
+                  value: _tileValue(entry.key, d.counters[entry.key]!),
                   onTap: () => context.go(entry.value.$2),
                 ),
               ),

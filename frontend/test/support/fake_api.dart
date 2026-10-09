@@ -57,6 +57,11 @@ class FakePartnerApi {
         : jsonDecode(request.body) as Map<String, dynamic>;
     final authed = request.headers['Authorization'] == 'Bearer access-1';
 
+    if (_isM5(path)) {
+      if (!authed) return _problem(401, 'AUTH_REQUIRED');
+      final m5 = _m5(request, path, body);
+      if (m5 != null) return m5;
+    }
     if (_isM4b(path)) {
       if (!authed) return _problem(401, 'AUTH_REQUIRED');
       final m4b = _m4b(request, path, body);
@@ -146,6 +151,173 @@ class FakePartnerApi {
         return http.Response('', 204);
     }
     return _problem(404, 'RESOURCE_NOT_FOUND');
+  }
+
+  // ------------------------------------------------------ M5 endpoints
+
+  int linkLimit = 5;
+  final List<String> qrDownloads = [];
+  final List<Map<String, dynamic>> referralLinks = [
+    referralLink(
+      'rfl_default',
+      'K7M2QX9A',
+      kind: 'DEFAULT',
+      label: 'Default link',
+    ),
+  ];
+  final List<Map<String, dynamic>> referrals = [];
+  Map<String, dynamic> funnel = {
+    'clicks': 0,
+    'leads': 0,
+    'signups': 0,
+    'activations': 0,
+    'paid': 0,
+    'conversion_rate': 0.0,
+  };
+  final List<Map<String, dynamic>> ledger = [];
+  Map<String, dynamic> commissionSummary = {
+    'total_referrals': 0,
+    'paid_customers': 0,
+    'conversion_rate': 0.0,
+    'revenue_generated_minor': 0,
+    'commission_earned_minor': 0,
+    'approved_minor': 0,
+    'pending_minor': 0,
+    'paid_minor': 0,
+    'next_payout': null,
+    'currency': 'INR',
+  };
+
+  static Map<String, dynamic> referralLink(
+    String id,
+    String code, {
+    String kind = 'USER',
+    String? label,
+    String? campaignCode,
+  }) => {
+    'id': id,
+    'code': code,
+    'kind': kind,
+    'label': label,
+    'campaign_code': campaignCode,
+    'owner_user_id': kind == 'USER' ? 'pus_01' : null,
+    'url':
+        'https://tijori.ai/r/$code${campaignCode == null ? '' : '?c=$campaignCode'}',
+    'status': 'ACTIVE',
+    'created_at': '2026-10-08T09:00:00Z',
+  };
+
+  Map<String, dynamic> addReferral(
+    String id, {
+    String stage = 'SIGNUP',
+    String? familyName,
+    bool flagged = false,
+  }) {
+    final r = <String, dynamic>{
+      'referral_id': id,
+      'stage': stage,
+      'attributed_at': '2026-10-08T09:00:00Z',
+      'family_display_name': familyName,
+      'plan_code': stage == 'SIGNUP' ? null : 'FAMILY_PLUS',
+      'code': 'K7M2QX9A',
+      'flagged': flagged,
+    };
+    referrals.add(r);
+    return r;
+  }
+
+  Map<String, dynamic> addLedgerEntry(
+    String id, {
+    String entryType = 'ACCRUAL',
+    int amountMinor = 20000,
+    String status = 'PENDING',
+    String sourceType = 'SUBSCRIPTION_PAID',
+  }) {
+    final e = <String, dynamic>{
+      'id': id,
+      'entry_type': entryType,
+      'amount_minor': amountMinor,
+      'currency': 'INR',
+      'status': status,
+      'hold_until': '2026-11-07T09:00:00Z',
+      'approved_at': status == 'APPROVED' ? '2026-11-07T09:00:00Z' : null,
+      'source': {'type': sourceType, 'occurred_at': '2026-10-08T09:00:00Z'},
+      'plan': {'code': 'STANDARD', 'version': 1},
+      'line_id': 'first_year',
+      'referral_id': 'ref_1',
+      'reverses_id': entryType == 'ACCRUAL' ? null : 'cme_1',
+    };
+    ledger.add(e);
+    return e;
+  }
+
+  static bool _isM5(String path) =>
+      path.startsWith('/referrals') || path.startsWith('/commissions');
+
+  http.Response? _m5(
+    http.Request request,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    final method = request.method;
+    final can = owner ? _ownerCapabilities.toSet() : const <String>{};
+    final readsReferrals = can.contains('referral.read');
+    final readsCommissions = can.contains('commission.read');
+    switch ('$method $path') {
+      case 'GET /referrals':
+        if (!readsReferrals) return _problem(403, 'AUTHZ_FORBIDDEN');
+        return _json({
+          'funnel': funnel,
+          'data': referrals,
+          'page': {'next_cursor': null, 'has_more': false},
+        });
+      case 'GET /referrals/links':
+        if (!readsReferrals) return _problem(403, 'AUTHZ_FORBIDDEN');
+        return _json({'data': referralLinks, 'limit': linkLimit});
+      case 'POST /referrals/links':
+        if (!can.contains('referral.manage')) {
+          return _problem(403, 'AUTHZ_FORBIDDEN');
+        }
+        if (referralLinks.length >= linkLimit) {
+          return _problem(403, 'TIER_LIMIT_REACHED');
+        }
+        final link = referralLink(
+          'rfl_${referralLinks.length + 1}',
+          'NEWC0DE${referralLinks.length}',
+          kind: body['kind'] as String,
+          label: body['label'] as String,
+          campaignCode: body['campaign_code'] as String?,
+        );
+        referralLinks.add(link);
+        return _json(link, status: 201);
+      case 'GET /commissions/summary':
+        if (!readsCommissions) return _problem(403, 'AUTHZ_FORBIDDEN');
+        return _json(commissionSummary);
+    }
+    if (method == 'GET' && path == '/commissions') {
+      if (!readsCommissions) return _problem(403, 'AUTHZ_FORBIDDEN');
+      final status = request.url.queryParameters['status'];
+      return _json({
+        'data': [
+          for (final e in ledger)
+            if (status == null || e['status'] == status) e,
+        ],
+        'page': {'next_cursor': null, 'has_more': false},
+      });
+    }
+    final qr = RegExp(r'^/referrals/links/(\w+)/qr$').firstMatch(path);
+    if (method == 'GET' && qr != null) {
+      final format = request.url.queryParameters['format'] ?? 'svg';
+      qrDownloads.add('${qr.group(1)}.$format');
+      return http.Response.bytes(
+        format == 'png' ? [0x89, 0x50, 0x4E, 0x47] : utf8.encode('<svg/>'),
+        200,
+        headers: {
+          'content-type': format == 'png' ? 'image/png' : 'image/svg+xml',
+        },
+      );
+    }
+    return null;
   }
 
   // ------------------------------------------------------ M4b endpoints
@@ -979,6 +1151,10 @@ class FakePartnerApi {
     'readiness.read',
     'checklist.read',
     'checklist.manage',
+    'dashboard.read',
+    'referral.read',
+    'referral.manage',
+    'commission.read',
   ];
 
   http.Response? _m2(

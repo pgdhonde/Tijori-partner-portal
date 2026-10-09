@@ -32,6 +32,7 @@ from app.core.rate_limit import RateLimiter
 from app.core.storage import MemoryObjectStore, ObjectStore, S3ObjectStore
 from app.core.telemetry import configure_telemetry, instrument_app
 from app.modules.checklists.service import ChecklistService
+from app.modules.commissions.service import CommissionService
 from app.modules.consents.decision import DecisionService
 from app.modules.consents.service import ConsentService
 from app.modules.dashboard import counters as dashboard_counters
@@ -51,6 +52,10 @@ from app.modules.onboarding.service import OnboardingService
 from app.modules.onboarding.verifications import KycWorker
 from app.modules.organisations.admin_service import AdminOrgService
 from app.modules.readiness.service import ReadinessService
+from app.modules.referrals.attribution import AttributionService
+from app.modules.referrals.clicks import AttributionTokens, ClickService
+from app.modules.referrals.codes import CodeService
+from app.modules.referrals.funnel import FunnelService
 from app.modules.requests.service import RequestService
 from app.modules.shares.rewrap import RewrapService
 from app.modules.shares.service import ShareService
@@ -101,6 +106,11 @@ class Services:
     tasks: TaskService
     notifications: NotificationService
     dashboard: DashboardService
+    referral_codes: CodeService
+    clicks: ClickService
+    commissions: CommissionService
+    referral_tokens: AttributionTokens | None = None
+    referral_edge_secret: bytes | None = None
     admin_auth: AdminAuthenticator | None = None
     customer_auth: CustomerAuthenticator | None = None
     extras: dict[str, object] = field(default_factory=dict)
@@ -126,6 +136,22 @@ def _key_bytes(value: object | None, *, name: str, dev_fallback: bool) -> bytes:
     if dev_fallback:
         return secrets.token_bytes(32)
     raise ValueError(f"{name} is required")
+
+
+def referral_tokens(settings: Settings, *, local: bool) -> AttributionTokens | None:
+    """None in a deployed env without the key: clicks fail closed and signups are not attributed."""
+    if _secret(settings.referral_token_key) or local:
+        return AttributionTokens(
+            _key_bytes(settings.referral_token_key, name="referral_token_key", dev_fallback=local)
+        )
+    return None
+
+
+def _edge_secret(settings: Settings) -> bytes | None:
+    raw = _secret(settings.referral_edge_secret)
+    if raw is not None and len(raw) < 32:
+        raise ValueError("referral_edge_secret must be at least 32 characters")
+    return raw.encode() if raw else None
 
 
 def _cipher(settings: Settings, *, local: bool) -> FieldCipher:
@@ -176,6 +202,10 @@ def build_worker_consumers(
         *RewrapService(audit, core).consumers(),
         *NotificationService(email, Publisher(redis)).consumers(),
         *dashboard_counters.consumers(),
+        CodeService(audit).activation_consumer(),
+        AttributionService(referral_tokens(settings, local=local), audit).consumer(),
+        FunnelService().consumer(),
+        *CommissionService(audit).consumers(),
     ]
 
 
@@ -310,6 +340,7 @@ def build_services(
     )
     cursors = CursorCodec([_key_bytes(settings.cursor_hmac_key, name="cursor_hmac_key", dev_fallback=local)])
     consents = ConsentService(audit=audit, limiter=limiter, core=core)
+    tokens = referral_tokens(settings, local=local)
     return Services(
         settings=settings,
         db=db,
@@ -350,6 +381,11 @@ def build_services(
         tasks=TaskService(audit),
         notifications=NotificationService(email, Publisher(redis)),
         dashboard=DashboardService(redis),
+        referral_codes=CodeService(audit),
+        clicks=ClickService(tokens, limiter),
+        commissions=CommissionService(audit),
+        referral_tokens=tokens,
+        referral_edge_secret=_edge_secret(settings),
         customer_auth=customer_auth,
     )
 

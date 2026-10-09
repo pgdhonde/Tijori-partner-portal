@@ -55,17 +55,29 @@ CUSTOMER_ACCESS = [
     ("partner_document_requests", True, False, None),
     ("partner_request_responses", True, True, None),
     ("partner_request_comments", True, True, None),
-    ("partner_consent_requests", True, False,
-     "status, decided_at, decided_by_customer_id, decision_manifest_sha256, approval_sig, updated_at, version"),  # fmt: skip
+    (
+        "partner_consent_requests",
+        True,
+        False,
+        "status, decided_at, decided_by_customer_id, decision_manifest_sha256, approval_sig, updated_at, version",
+    ),  # fmt: skip
     ("partner_consent_request_items", True, False, "decision, approved_subset"),
     ("partner_consent_request_recipients", True, False, None),
-    ("partner_permissions", True, True,
-     "status, revoked_at, revoked_by_type, revoked_by_id, revoked_reason, updated_at, version"),  # fmt: skip
+    (
+        "partner_permissions",
+        True,
+        True,
+        "status, revoked_at, revoked_by_type, revoked_by_id, revoked_reason, updated_at, version",
+    ),  # fmt: skip
     ("partner_permission_events", True, True, None),
     # Activation at decision time: the PREPARED row gets its crypto metadata and becomes ACTIVE.
-    ("partner_share_envelopes", True, True,
-     "status, crypto_version, nonce, auth_tag, content_sha256, inline_ciphertext, manifest, manifest_sig, "
-     "issuer_customer_key_id"),  # fmt: skip
+    (
+        "partner_share_envelopes",
+        True,
+        True,
+        "status, crypto_version, nonce, auth_tag, content_sha256, inline_ciphertext, manifest, manifest_sig, "
+        "issuer_customer_key_id",
+    ),  # fmt: skip
     ("partner_share_grants", True, True, None),
     ("partner_wrapped_keys", True, True, "status, revoked_at"),
     ("partner_rewrap_requests", True, False, "status, completed_at"),
@@ -227,8 +239,12 @@ def upgrade() -> None:
             version integer NOT NULL DEFAULT 1
         )
     """)
-    op.execute("CREATE INDEX ix_pcr_org_family_status ON partner_consent_requests (org_id, family_id, status)")
-    op.execute("CREATE INDEX ix_pcr_pending_expiry ON partner_consent_requests (expires_at) WHERE status = 'PENDING'")
+    op.execute(
+        "CREATE INDEX ix_pcr_org_family_status ON partner_consent_requests (org_id, family_id, status)"
+    )
+    op.execute(
+        "CREATE INDEX ix_pcr_pending_expiry ON partner_consent_requests (expires_at) WHERE status = 'PENDING'"
+    )
     op.execute(
         "ALTER TABLE partner_information_requests ADD CONSTRAINT fk_pir_consent "
         "FOREIGN KEY (consent_request_id) REFERENCES partner_consent_requests(id)"

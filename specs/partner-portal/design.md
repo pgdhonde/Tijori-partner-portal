@@ -989,6 +989,19 @@ flowchart LR
 - CEL runs with a cost limit, no I/O, and integer-only arithmetic. Rounding is half-even to paise.
 - Each ledger entry stores `plan_id`, `plan_version`, `line_id` and `inputs_hash` for reproducibility (REQ-COMM-006).
 
+**Implemented in M5 (2026-10-09):**
+
+- **Clicks.** The Worker (`infra/cloudflare/workers/referral.ts`) computes the visitor hash at the edge: SHA-256 over a daily salt, the /24 or /48 network and the user agent. The API never receives an IP. A repeat click within 24 h returns the same token. Bot scores below 30 get no token. The click endpoint looks the code up through one SECURITY DEFINER function (`referral_find_code`).
+- **Attribution tokens.** These are HMAC-signed and carry the organisation, code, click and click time. Without `TJ_REFERRAL_TOKEN_KEY` / `TJ_REFERRAL_EDGE_SECRET` in a deployed environment, clicks answer 503 and signups are not attributed.
+- **Self-referral.** The core sends SHA-256 hashes of the customer's normalised email and phone, and these are compared with the organisation's users hashed the same way.
+- **Flagged signups.** Token reuse and velocity flags keep the attribution, but its commissions start `ON_HOLD`.
+- **Event order.** The funnel consumer advances stages from `core.customer.email_verified` and `core.subscription.*`. It then re-emits `partner.referral.payment / renewal / refund` with the checked payment facts, which the commission engine consumes. This guarantees the engine sees the updated referral.
+- **Refunds.** A refund reverses every entry of that payment. Reversals and adjustments are new rows; amounts are never updated (column grants allow status columns only).
+- **Plans.** Published plans are immutable, enforced by a trigger. Assignments name a tier by **code** (tier versions change), an organisation, or a campaign code. In P1 a campaign is a partner-chosen code on a campaign link; the `partner_campaigns` table arrives in P2.
+- **Deviation: rule expressions.** `CUSTOM` lines use a sandboxed integer subset of CEL implemented in `app/modules/commissions/cel_eval.py`, not a CEL library. It supports literals, `event.<field>` from an allow-list, `?:`, `|| && !`, comparisons, `in`, `+ - * / %`, and `min`/`max`, with a token, depth and step budget.
+- **Deviation: lead counts.** Leads are counted from `LEAD` events, and nothing produces those in P1.
+- **Deviation: calendar periods.** Calendar periods for tiered lines use IST (fixed +05:30).
+
 ### 11.3 Payment flow (P2)
 
 ```mermaid

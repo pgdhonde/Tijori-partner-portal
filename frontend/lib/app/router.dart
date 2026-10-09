@@ -8,6 +8,7 @@ import 'package:tijori_partner/features/auth/email_link_screens.dart';
 import 'package:tijori_partner/features/auth/enrol_screen.dart';
 import 'package:tijori_partner/features/auth/login_screen.dart';
 import 'package:tijori_partner/features/auth/mfa_screen.dart';
+import 'package:tijori_partner/features/commissions/commissions_screen.dart';
 import 'package:tijori_partner/features/dashboard/dashboard_screen.dart';
 import 'package:tijori_partner/features/dev/gallery_screen.dart';
 import 'package:tijori_partner/features/families/families_screen.dart';
@@ -18,6 +19,8 @@ import 'package:tijori_partner/features/onboarding/onboarding_api.dart';
 import 'package:tijori_partner/features/onboarding/onboarding_screen.dart';
 import 'package:tijori_partner/features/organisation/structure_screens.dart';
 import 'package:tijori_partner/features/organisation/team_screen.dart';
+import 'package:tijori_partner/features/referrals/marketing_assets_screen.dart';
+import 'package:tijori_partner/features/referrals/referrals_screen.dart';
 import 'package:tijori_partner/features/requests/requests_screen.dart';
 import 'package:tijori_partner/features/settings/security_screen.dart';
 import 'package:tijori_partner/features/sharing/documents_screen.dart';
@@ -48,6 +51,10 @@ final Map<String, Widget Function()> builtScreens = {
   '/families': FamiliesScreen.new,
   '/requests': RequestsScreen.new,
   '/documents': DocumentsScreen.new,
+  '/referrals': ReferralsScreen.new,
+  '/marketing-assets': MarketingAssetsScreen.new,
+  '/revenue/earnings': EarningsScreen.new,
+  '/revenue/commissions': CommissionsScreen.new,
   '/compliance/permissions': PermissionsScreen.new,
   '/org/team': TeamScreen.new,
   '/org/roles': RolesScreen.new,

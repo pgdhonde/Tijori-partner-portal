@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.commission.released v1",
+  "description": "Tijori finance released a held commission. Consumers: dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commission_id",
+    "status"
+  ],
+  "properties": {
+    "commission_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "ON_HOLD",
+        "REVERSED",
+        "PAID"
+      ]
+    }
+  }
+}

@@ -406,6 +406,44 @@ void main() {
     );
   });
 
+  test('M5 referral and commission responses match', () async {
+    final api = FakePartnerApi(owner: true)
+      ..addReferral('ref_01', stage: 'PAYMENT', familyName: 'Mehta Family')
+      ..addLedgerEntry('cme_1')
+      ..addLedgerEntry(
+        'cme_2',
+        entryType: 'REVERSAL',
+        amountMinor: -20000,
+        status: 'REVERSED',
+        sourceType: 'SUBSCRIPTION_REFUNDED',
+      );
+    for (final path in [
+      '/referrals',
+      '/referrals/links',
+      '/commissions',
+      '/commissions/summary',
+    ]) {
+      conforms('GET', path, await call(api, 'GET', path, headers: auth));
+    }
+    conforms(
+      'POST',
+      '/referrals/links',
+      await call(
+        api,
+        'POST',
+        '/referrals/links',
+        headers: auth,
+        status: 201,
+        body: {
+          'kind': 'CAMPAIGN',
+          'label': 'Diwali',
+          'campaign_code': 'DIWALI',
+        },
+      ),
+      status: 201,
+    );
+  });
+
   test('the contract check itself rejects a wrong shape', () {
     final result = responseSchema('GET', '/api/v1/partner/me', 200).validate({
       'id': 'pus_01',

@@ -64,7 +64,9 @@ def upgrade() -> None:
     """)
     op.execute("CREATE INDEX ix_pt_owner ON partner_tasks (org_id, owner_ref, status, due_at)")
     op.execute("CREATE INDEX ix_pt_family ON partner_tasks (org_id, family_link_id, status)")
-    op.execute("CREATE INDEX ix_pt_due ON partner_tasks (due_at) WHERE status IN ('OPEN','IN_PROGRESS','WAITING')")
+    op.execute(
+        "CREATE INDEX ix_pt_due ON partner_tasks (due_at) WHERE status IN ('OPEN','IN_PROGRESS','WAITING')"
+    )
     op.execute("""
         CREATE TABLE partner_task_history (
             id uuid PRIMARY KEY,
@@ -92,9 +94,7 @@ def upgrade() -> None:
             CONSTRAINT pk_partner_notifications PRIMARY KEY (id, created_at)
         ) PARTITION BY RANGE (created_at)
     """)
-    op.execute(
-        "CREATE INDEX ix_pn_user_unread ON partner_notifications (user_id, read_at, created_at DESC)"
-    )
+    op.execute("CREATE INDEX ix_pn_user_unread ON partner_notifications (user_id, read_at, created_at DESC)")
     op.execute("SELECT tj_ensure_monthly_partitions('partner_notifications', 1, 3)")
     op.execute("""
         CREATE TABLE partner_notification_preferences (
@@ -148,7 +148,9 @@ def upgrade() -> None:
         ),
         {"id": NBA_SEED_ID, "version": seed["version"], "rules": json.dumps(seed["rules"])},
     )
-    op.execute("REVOKE INSERT, UPDATE, DELETE ON partner_nba_rulesets FROM partner_app, customer_partner_app, partner_worker")
+    op.execute(
+        "REVOKE INSERT, UPDATE, DELETE ON partner_nba_rulesets FROM partner_app, customer_partner_app, partner_worker"
+    )
     op.execute("REVOKE ALL ON partner_nba_rulesets FROM customer_partner_app")
     op.execute("GRANT SELECT, INSERT, UPDATE (status) ON partner_nba_rulesets TO admin_partner_app")
 

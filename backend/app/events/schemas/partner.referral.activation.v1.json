@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.referral.activation v1",
+  "description": "An attributed customer verified their account. Consumers: dashboard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "referral_id"
+  ],
+  "properties": {
+    "referral_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

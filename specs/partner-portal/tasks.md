@@ -110,7 +110,7 @@ M5 can run in parallel with M4 after M3, on a separate team stream. M4 and M4b a
 
 ### 1.4 Progress
 
-Last updated 2026-10-07 (M4b). Backend: 695 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, and the M4b task, notification, live-event and dashboard flows. Frontend: 86 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (the commit after M4).
+Last updated 2026-10-09 (M5). Backend: 775 tests pass (92% coverage), including the authorisation matrix over every partner route, the zero-knowledge round trip against a reference customer client, the M4b flows, and the M5 click → signup → payment → ledger → approval journey with refunds and admin holds. Frontend: 95 tests pass; the web build compiles; the browser opens shares sealed by the Python reference client (`test/js/share_check.cjs`). Terraform: staging and prod validate; checkov reports 0 failures (67 inline-justified skips). Git: M0–M1 committed (`eee7e83`), M2 (`302e500`), M3 (`5609ec7`), M4 (`15df8e5`), M4b (`bd93b76`); M5 not committed yet.
 
 **M0: foundation**
 
@@ -231,6 +231,20 @@ Known gaps: the family-side approval UI lives in the Tijori customer app (the cu
 | T-109 | Done (deviation) | Versioned rule sets seeded from `seeds/nba-rules.v1.json`, evaluated over snapshot fields only, editable through `/admin/partners/nba-rules` (compliance role). **Deviation:** a bounded JSON condition form instead of CEL. |
 | T-110 | Done | Dashboard screen: tiles only for returned counters, lists with "View all", next-best actions linking to their route, freshness. |
 | T-111 | Done | Tasks list and board with optimistic moves rolled back on 409, task dialog, family Tasks tab, `/tasks/:id` deep links; notification bell with live unread count (60 s polling fallback); Settings › Notifications with security events locked. |
+
+**M5: growth and revenue**
+
+| Task | Status | Notes |
+|---|---|---|
+| T-115 | Done | `partner_referral_codes` (8-char Crockford base32 from the CSPRNG, retried on collision); DEFAULT code issued idempotently on `partner.org.activated` when the tier allows links; campaign and personal links up to `max_referral_links`; SVG and PNG QR from segno. Migration is `0015` (the repo numbers sequentially, not `0070`). |
+| T-116 | Done | Worker `infra/cloudflare/workers/referral.ts`: edge visitor hash, HMAC-signed API call, 302 to the Tijori landing with a 90-day `tj_ref` cookie. API: 5-minute signature window, bot threshold, 24 h dedupe, per-visitor rate limit, monthly-partitioned events with no IP. Edge p95 check pending T-133. |
+| T-117 | Done | Versioned attribution rules (`seeds/attribution.v1.json`, admin publish, never retroactive). Last valid touch within 90 days, locked per customer across organisations by a partial unique index, inputs stored per attribution. Self-referral by hashed email/phone; token-reuse and velocity flags hold commissions. Optional REFERRAL family link not created yet (the family accepts invitations through core). |
+| T-118 | Done | Monotonic stages from core events; funnel per code with period filters; family name only while the link is ACTIVE and visible to the caller. |
+| T-119 | Done (deviation) | Plans, assignments (campaign → org → tier by code), JSON Schema `commission-plan.v1`, admin create/publish/retire, publish immutability trigger. **Deviation:** CUSTOM lines use a sandboxed CEL subset (`cel_eval.py`), not a CEL library. |
+| T-120 | Done | Engine is a pure function (PERCENTAGE, FIXED, RECURRING, TIERED, CUSTOM; windows and filters), half-even integer paise, `ON CONFLICT DO NOTHING` idempotency, `inputs_hash`, inactive orgs skipped, `commission_processing_failures_total` wired. |
+| T-121 | Done | Daily approval job after `hold_until`; finance hold, release and approve on the admin API (audited); refunds reverse PENDING/APPROVED/ON_HOLD entries and add negative ADJUSTMENTs for PAID ones; `COMMISSION_APPROVED` notification to commission readers (coalesced hourly). |
+| T-122 | Done | `/partner/commissions` (cursor-paged ledger, status filter) and `/summary`; dashboard counters `new_referrals_30d`, `revenue_this_month_minor`, `commission_payable_minor`. `next_payout` is null until P2. |
+| T-123 | Done | Referrals (funnel bars, links with copy and SVG/PNG QR download, new link dialog, referred families), Marketing assets (static approved collateral), Earnings tiles and Commissions ledger with status filter; en-IN rupee formatting without floating point. Golden image tests not added (widget tests cover the screens). |
 
 ---
 

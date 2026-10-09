@@ -1,0 +1,45 @@
+{
+  "$comment": "Default commission plan (T-119, REQ-COMM-001), assigned to every tier. Seeded by migration 0015; changes are new versions published through the admin API. Validated by app/core/rules/schemas/commission-plan.v1.json.",
+  "id": "dc8585a1-b3b0-57c5-8994-a8451c0b6e31",
+  "code": "STANDARD",
+  "name": "Standard referral commission",
+  "tiers": ["STARTER", "PROFESSIONAL", "ENTERPRISE"],
+  "assignment_ids": [
+    "fac6293c-a8f7-57ce-aca5-4015318153c4",
+    "162122e2-6a82-529d-adc3-2d8edd0ab77e",
+    "c948f537-dfce-5bfe-afca-80fdc37553d8"
+  ],
+  "rules": {
+    "schema": "commission-plan.v1",
+    "currency": "INR",
+    "hold_days": 30,
+    "lines": [
+      {
+        "id": "first_year",
+        "model": "PERCENTAGE",
+        "trigger": ["SUBSCRIPTION_PAID"],
+        "basis": "NET_OF_TAX",
+        "rate_bps": 2000,
+        "window": { "type": "FIRST_YEAR_FROM_SIGNUP" }
+      },
+      {
+        "id": "renewals",
+        "model": "RECURRING",
+        "trigger": ["SUBSCRIPTION_RENEWED"],
+        "basis": "NET_OF_TAX",
+        "rate_bps": 1000,
+        "window": { "type": "LIFETIME" }
+      },
+      {
+        "id": "volume_bonus",
+        "model": "TIERED",
+        "trigger": ["SUBSCRIPTION_PAID"],
+        "tier_basis": "PAID_REFERRALS_CALENDAR_QUARTER",
+        "tiers": [
+          { "from": 1, "to": 10, "fixed_minor": 0 },
+          { "from": 11, "to": null, "fixed_minor": 25000 }
+        ]
+      }
+    ]
+  }
+}

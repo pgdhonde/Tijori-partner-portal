@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "partner.referral.renewal v1",
+  "description": "An attributed customer renewed a subscription. Consumers: commissions (accrual).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "referral_id",
+    "source_event_id",
+    "source_ref",
+    "occurred_at",
+    "plan_code",
+    "campaign_code",
+    "gross_minor",
+    "tax_minor",
+    "currency"
+  ],
+  "properties": {
+    "referral_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source_event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "plan_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z][A-Z0-9_]{1,40}$"
+    },
+    "campaign_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z0-9][A-Z0-9_-]{1,39}$"
+    },
+    "gross_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000000
+    },
+    "tax_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000000
+    },
+    "currency": {
+      "const": "INR"
+    }
+  }
+}

@@ -38,7 +38,7 @@ from app.modules.notifications.templates import TEMPLATES
 from app.modules.requests.models import InformationRequest
 from app.modules.requests.service import request_no
 from app.modules.tasks.models import Task, TaskStatus
-from app.modules.team.models import PartnerUser, UserStatus
+from app.modules.team.models import PartnerUser, Role, RoleCapability, UserRole, UserStatus
 from app.ports.email import EmailMessage, EmailSender
 
 log = get_logger(__name__)
@@ -174,7 +174,7 @@ class NotificationService:
 
     # ------------------------------------------------------------ event consumers (REQ-NOTIF-001)
 
-    def consumers(self) -> list[Consumer]:
+    def consumers(self) -> list[Consumer]:  # noqa: PLR0915 - one handler per notification source
         async def on_assigned(event: Event, s: AsyncSession) -> None:
             user = event.data.get("user_id")
             if not user or event.org_id is None or user == event.data.get("assigned_by"):
@@ -283,6 +283,12 @@ class NotificationService:
             if event.data.get("reason") not in SESSION_REASONS_SILENT:
                 await self.notify(s, event.org_id, user, "SESSION_REVOKED", {})
 
+        async def on_commission(event: Event, s: AsyncSession) -> None:
+            if event.org_id is None:
+                return
+            for user in await capability_holders(s, event.org_id, "commission.read"):
+                await self.notify(s, event.org_id, user, "COMMISSION_APPROVED", {})
+
         async def on_job(event: Event, s: AsyncSession) -> None:
             job = event.data.get("job")
             if job == DUE_JOB:
@@ -301,6 +307,7 @@ class NotificationService:
             Consumer("notifications.grant", "partner.grant.*", self._only(on_grant, "expiring", "revoked")),
             Consumer("notifications.key", "partner.key.registered", on_key),
             Consumer("notifications.session", "partner.session.revoked", on_session),
+            Consumer("notifications.commission", "partner.commission.approved", on_commission),
             Consumer("notifications.jobs", "system.job.due", on_job),
         ]
 
@@ -390,3 +397,25 @@ class NotificationService:
             d.status, d.sent_at, d.next_attempt_at = "SENT", now, None
             counts["sent"] += 1
         return counts
+
+
+async def capability_holders(s: AsyncSession, org_id: uuid.UUID, capability: str) -> list[uuid.UUID]:
+    """Active users of the organisation whose current roles include ``capability``."""
+    return list(
+        (
+            await s.execute(
+                select(PartnerUser.id)
+                .join(UserRole, UserRole.user_id == PartnerUser.id)
+                .join(Role, Role.id == UserRole.role_id)
+                .join(RoleCapability, RoleCapability.role_id == Role.id)
+                .where(
+                    PartnerUser.org_id == org_id,
+                    PartnerUser.status == UserStatus.ACTIVE,
+                    UserRole.revoked_at.is_(None),
+                    RoleCapability.capability_code == capability,
+                )
+                .distinct()
+                .order_by(PartnerUser.id)
+            )
+        ).scalars()
+    )

@@ -69,6 +69,9 @@ def email() -> object:
     return RecordingEmail()
 
 
+EDGE_SECRET = "test-only-edge-secret-for-the-referral-worker"
+
+
 @pytest.fixture
 def test_settings(clean_db: PgCluster) -> object:
     from app.core.config import Environment, Settings  # noqa: PLC0415
@@ -83,6 +86,8 @@ def test_settings(clean_db: PgCluster) -> object:
         # Fixed test keys, so separately built services (partner and admin) read each other's data.
         local_data_key="dGVzdC1vbmx5LWxvY2FsLWRhdGEta2V5LTMyLWJ5dGU=",
         blind_index_key="dGVzdC1vbmx5LWJsaW5kLWluZGV4LWtleS0zMmJ5dGU=",
+        referral_token_key="dGVzdC1vbmx5LXJlZmVycmFsLXRva2VuLWtleS0zMmI=",
+        referral_edge_secret=EDGE_SECRET,
     )
 
 
@@ -173,6 +178,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     from app.core.consumer import ConsumerRuntime  # noqa: PLC0415
     from app.core.relay import OutboxRelay  # noqa: PLC0415
     from app.modules.checklists.service import ChecklistService  # noqa: PLC0415
+    from app.modules.commissions.service import CommissionService  # noqa: PLC0415
     from app.modules.dashboard import counters  # noqa: PLC0415
     from app.modules.families.projections import SnapshotProjector  # noqa: PLC0415
     from app.modules.families.service import FamilyService  # noqa: PLC0415
@@ -180,6 +186,9 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     from app.modules.grants.service import GrantService  # noqa: PLC0415
     from app.modules.notifications.service import NotificationService, Publisher  # noqa: PLC0415
     from app.modules.onboarding.verifications import KycWorker  # noqa: PLC0415
+    from app.modules.referrals.attribution import AttributionService  # noqa: PLC0415
+    from app.modules.referrals.codes import CodeService  # noqa: PLC0415
+    from app.modules.referrals.funnel import FunnelService  # noqa: PLC0415
     from app.modules.shares.rewrap import RewrapService  # noqa: PLC0415
 
     broker = InMemoryBroker(max_deliveries=3)
@@ -189,6 +198,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
     checklists = ChecklistService(audit, services.core)
     grants = GrantService(audit)
     notifications = NotificationService(services.email, Publisher(services.redis))
+    commissions = CommissionService(audit)
     families = FamilyService(
         db=worker_db,
         audit=audit,
@@ -209,6 +219,10 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
         *RewrapService(audit, services.core).consumers(),
         *notifications.consumers(),
         *counters.consumers(),
+        CodeService(audit).activation_consumer(),
+        AttributionService(services.referral_tokens, audit).consumer(),
+        FunnelService().consumer(),
+        *commissions.consumers(),
     ):
         await runtime.register(consumer)
     relay = OutboxRelay(worker_db, broker)
@@ -220,6 +234,7 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
             self.families = families
             self.grants = grants
             self.notifications = notifications
+            self.commissions = commissions
             self.db = worker_db
 
         async def drain(self) -> None:
@@ -227,17 +242,20 @@ async def pipeline(services: Any, worker_db: Database) -> Any:
                 await relay.publish_batch()
                 await broker.drain()
 
-        async def core_event(self, event_type: str, family_id: Any, **data: Any) -> None:
+        async def core_event(
+            self, event_type: str, family_id: Any, *, at: Any = None, event_id: Any = None, **data: Any
+        ) -> Any:
             """Deliver an event as the core platform would (it has no organisation)."""
             from app.core.events import Event  # noqa: PLC0415
             from app.core.ids import uuid7  # noqa: PLC0415
 
             event = Event(
-                uuid7(), event_type, 1, utcnow(), "family", family_id, None, None, family_id,
-                {"family_id": str(family_id), **data},
+                event_id or uuid7(), event_type, 1, at or utcnow(), "family", family_id, None, None,
+                family_id, {"family_id": str(family_id), **data},
             )  # fmt: skip
             await broker.publish(event_type, event.to_bytes(), message_id=str(event.id))
             await broker.drain()
+            return event
 
     return Pipeline()
 
