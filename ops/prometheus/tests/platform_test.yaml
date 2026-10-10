@@ -1,0 +1,119 @@
+# promtool test rules ops/prometheus/tests/*.yaml  (run from the repository root)
+rule_files:
+  - ../rules/platform.yaml
+evaluation_interval: 1m
+
+tests:
+  # The relay is alive but the backlog grows: lag alert, no stall alert.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'outbox_lag_seconds{job="tijori-relay",instance="r1"}'
+        values: '0x5 60+60x20'
+      - series: 'outbox_relay_heartbeat_timestamp_seconds{job="tijori-relay",instance="r1"}'
+        values: '0+60x26'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OutboxLagHigh
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+            exp_annotations:
+              summary: Domain events are more than 5 minutes behind
+              description: >-
+                The oldest unpublished outbox event is 9m 0s old. Notifications,
+                revocation fan-out and commissions are delayed.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/outbox-lag.md
+      - eval_time: 20m
+        alertname: OutboxRelayStalled
+        exp_alerts: []
+
+  # The heartbeat stops at 5 minutes: the stall alert fires once it is 2 minutes old for 5 minutes.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'outbox_relay_heartbeat_timestamp_seconds{job="tijori-relay",instance="r1"}'
+        values: '0+60x5 300x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: OutboxRelayStalled
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: OutboxRelayStalled
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+            exp_annotations:
+              summary: No outbox relay is publishing events
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/outbox-lag.md
+
+  # Only dead-letter queues count; a busy work queue is not an alert.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'rabbitmq_detailed_queue_messages{queue="notifications.dlq",vhost="tijori"}'
+        values: '0x5 2x10'
+      - series: 'rabbitmq_detailed_queue_messages{queue="notifications",vhost="tijori"}'
+        values: '500x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DeadLetterQueueNotEmpty
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              team: platform
+              queue: notifications.dlq
+            exp_annotations:
+              summary: Messages are waiting in notifications.dlq
+              description: >-
+                2 message(s) failed every delivery attempt and were dead-lettered.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/dlq.md
+
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://partner.tijori.ai"}'
+        values: '864000x120'  # 10 days after the epoch
+      - series: 'commission_processing_failures_total{job="tijori-worker",event_type="billing.payment_succeeded"}'
+        values: '0x60 1x60'
+      - series: 'aws_backup_number_of_copy_jobs_failed_sum{region="ap-south-1"}'
+        values: '0x60 1x60'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: CertificateExpiresSoon
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              team: platform
+              instance: https://partner.tijori.ai
+            exp_annotations:
+              summary: The certificate for https://partner.tijori.ai expires in 9d 22h 59m 0s
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/certificate-expiry.md
+      - eval_time: 62m
+        alertname: CommissionProcessingFailure
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              team: platform
+            exp_annotations:
+              summary: A billing event could not be turned into a commission entry
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/commission-failures.md
+      - eval_time: 62m
+        alertname: BackupJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+            exp_annotations:
+              summary: A backup or its cross-region copy failed
+              description: Without the copy, the DR region cannot meet RPO 5 minutes / RTO 4 hours.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/backup-failure.md

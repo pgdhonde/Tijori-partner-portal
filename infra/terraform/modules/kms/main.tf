@@ -8,6 +8,15 @@ variable "multi_region" {
   type        = bool
   default     = true
 }
+variable "replica_of" {
+  description = <<-EOT
+    Classes whose key is a replica of a multi-region primary key in another region, as
+    class => primary key ARN. The DR standby (envs/dr) replicates "fields" and "secrets", so data
+    encrypted in ap-south-1 (C3 fields) still decrypts after failover (design §25).
+  EOT
+  type        = map(string)
+  default     = {}
+}
 
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
@@ -50,7 +59,7 @@ data "aws_iam_policy_document" "key" {
 }
 
 resource "aws_kms_key" "this" {
-  for_each                = local.classes
+  for_each                = { for k, v in local.classes : k => v if !contains(keys(var.replica_of), k) }
   description             = "${var.name} ${each.key}: ${each.value}"
   enable_key_rotation     = true
   rotation_period_in_days = 365
@@ -59,11 +68,24 @@ resource "aws_kms_key" "this" {
   policy                  = data.aws_iam_policy_document.key.json
 }
 
+resource "aws_kms_replica_key" "this" {
+  # Rotation follows the primary key; a replica cannot rotate on its own.
+  for_each                = var.replica_of
+  description             = "${var.name} ${each.key} (replica): ${local.classes[each.key]}"
+  primary_key_arn         = each.value
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.key.json
+}
+
+locals {
+  keys = merge(aws_kms_key.this, aws_kms_replica_key.this)
+}
+
 resource "aws_kms_alias" "this" {
   for_each      = local.classes
   name          = "alias/${var.name}-${each.key}"
-  target_key_id = aws_kms_key.this[each.key].key_id
+  target_key_id = local.keys[each.key].key_id
 }
 
-output "key_arns" { value = { for k, v in aws_kms_key.this : k => v.arn } }
-output "key_ids" { value = { for k, v in aws_kms_key.this : k => v.key_id } }
+output "key_arns" { value = { for k, v in local.keys : k => v.arn } }
+output "key_ids" { value = { for k, v in local.keys : k => v.key_id } }

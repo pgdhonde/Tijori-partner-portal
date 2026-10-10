@@ -24,6 +24,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import telemetry
 from app.core.clock import utcnow
 from app.core.consumer import Consumer
 from app.core.db import use_org, use_system
@@ -389,6 +390,7 @@ class NotificationService:
                 d.last_error = type(exc).__name__[:200]
                 if d.attempts >= MAX_ATTEMPTS:
                     d.status = "FAILED"
+                    telemetry.instruments.notification_failures.add(1, {"channel": "email"})
                     counts["failed"] += 1
                 else:
                     d.next_attempt_at = now + timedelta(minutes=2**d.attempts)

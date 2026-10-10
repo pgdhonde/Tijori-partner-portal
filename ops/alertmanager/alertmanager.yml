@@ -1,0 +1,88 @@
+# Alert routing (T-135). Check with: amtool check-config ops/alertmanager/alertmanager.yml
+#
+# Receiver secrets are files mounted from Secrets Manager, never values in this repository:
+#   /etc/alertmanager/secrets/pagerduty_routing_key            platform on-call service
+#   /etc/alertmanager/secrets/pagerduty_security_routing_key   security on-call service
+#   /etc/alertmanager/secrets/slack_webhook_url                #tj-incidents / #tj-alerts app
+# In staging the PagerDuty services are the staging on-call schedules, so a test alert proves
+# the route end to end (T-135 acceptance) without paging production on-call.
+route:
+  receiver: alerts-channel
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Security first: security alerts reach the security on-call even when they are tickets.
+    - matchers: ['team="security"', 'severity="page"']
+      receiver: security-page
+      group_by: [alertname]
+      repeat_interval: 1h
+    - matchers: ['team="security"']
+      receiver: security-ticket
+      group_by: [alertname, org_id]
+    - matchers: ['severity="page"']
+      receiver: platform-page
+      repeat_interval: 1h
+    - matchers: ['severity="ticket"']
+      receiver: alerts-channel
+
+inhibit_rules:
+  # A fast burn already pages; the slow burn of the same SLO adds nothing.
+  - source_matchers: ['alertname=~"PartnerApi(Error|Latency)BudgetBurnFast"']
+    target_matchers: ['alertname=~"PartnerApi(Error|Latency)BudgetBurnSlow"']
+    equal: [job]
+  # A stalled relay explains the lag.
+  - source_matchers: ['alertname="OutboxRelayStalled"']
+    target_matchers: ['alertname="OutboxLagHigh"']
+
+receivers:
+  - name: platform-page
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty_routing_key
+        severity: critical
+        description: '{{ .CommonAnnotations.summary }}'
+        links:
+          - href: '{{ .CommonAnnotations.runbook_url }}'
+            text: Runbook
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: '#tj-incidents'
+        send_resolved: true
+        title: '{{ .CommonAnnotations.summary }}'
+        text: '{{ .CommonAnnotations.description }} <{{ .CommonAnnotations.runbook_url }}|Runbook>'
+  - name: security-page
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty_security_routing_key
+        severity: critical
+        description: '{{ .CommonAnnotations.summary }}'
+        links:
+          - href: '{{ .CommonAnnotations.runbook_url }}'
+            text: Runbook
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty_routing_key
+        severity: critical
+        description: '{{ .CommonAnnotations.summary }}'
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: '#tj-incidents'
+        send_resolved: true
+        title: '{{ .CommonAnnotations.summary }}'
+        text: '<{{ .CommonAnnotations.runbook_url }}|Runbook>'
+  - name: security-ticket
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty_security_routing_key
+        severity: warning
+        description: '{{ .CommonAnnotations.summary }}'
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: '#tj-alerts'
+        send_resolved: true
+        title: '{{ .CommonAnnotations.summary }}'
+        text: '<{{ .CommonAnnotations.runbook_url }}|Runbook>'
+  - name: alerts-channel
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: '#tj-alerts'
+        send_resolved: true
+        title: '{{ .CommonAnnotations.summary }}'
+        text: '{{ .CommonAnnotations.description }} <{{ .CommonAnnotations.runbook_url }}|Runbook>'

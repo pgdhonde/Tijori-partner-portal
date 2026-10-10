@@ -22,9 +22,12 @@ from app.audit.writer import ActorType, AuditEntry, AuditWriter, RequestMeta, Re
 from app.authz.capabilities import Capability
 from app.authz.context import AuthContext
 from app.authz.pdp import PolicyDecisionPoint, Principal
+from app.core import telemetry
 from app.core.errors import DomainError, ErrorCode
+from app.core.logging import get_logger
 from app.core.middleware import request_id_of
 
+log = get_logger(__name__)
 GUARD_ATTR = "__tj_guard__"
 MAX_USER_AGENT = 512
 
@@ -86,9 +89,32 @@ def authorize(capability: Capability) -> Any:
         svc: _Services = services_of(request)
         meta = request_meta(request)
         ctx = await svc.identity.authenticate(_bearer(request), meta)
-        principal = await svc.pdp.principal(ctx)
-        error = svc.pdp.check(principal, capability)
+        try:
+            principal = await svc.pdp.principal(ctx)
+            error = svc.pdp.check(principal, capability)
+        except DomainError:
+            raise
+        except Exception:
+            # Fail closed (design §20): a PDP fault is never an allow. Audited, then 503.
+            log.exception("pdp_error", capability=capability.value)
+            telemetry.instruments.authz_denials.add(1, {"reason": "PDP_ERROR", "org_id": str(ctx.org_id)})
+            await svc.audit.record_denial(
+                AuditEntry(
+                    "authz.denied",
+                    capability.value,
+                    Result.FAILED,
+                    ActorType.PARTNER_USER,
+                    actor_id=ctx.user_id,
+                    org_id=ctx.org_id,
+                    session_id=ctx.session_id,
+                    reason_code="PDP_ERROR",
+                ),
+                meta,
+            )
+            raise DomainError(ErrorCode.SERVICE_UNAVAILABLE) from None
         if error is not None:
+            # org_id is a UUID, never a name: the per-org spike alert needs it (design §24).
+            telemetry.instruments.authz_denials.add(1, {"reason": error.name, "org_id": str(ctx.org_id)})
             await svc.audit.record_denial(
                 AuditEntry(
                     "authz.denied",

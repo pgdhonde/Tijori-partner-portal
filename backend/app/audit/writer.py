@@ -20,6 +20,7 @@ import orjson
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.models import AuditEvent
+from app.core import telemetry
 from app.core.clock import utcnow
 from app.core.config import Surface
 from app.core.db import Database, RlsContext
@@ -134,7 +135,12 @@ class AuditWriter:
     async def record(self, session: AsyncSession, entry: AuditEntry, meta: RequestMeta) -> uuid.UUID:
         row = self._build(entry, meta)
         session.add(row)
-        await session.flush()
+        try:
+            await session.flush()
+        except Exception:
+            # The caller's transaction rolls back, so the action fails with its audit (fail closed).
+            telemetry.instruments.audit_write_failures.add(1, {"event_type": entry.event_type})
+            raise
         return row.id
 
     async def record_denial(
@@ -146,6 +152,7 @@ class AuditWriter:
                 session.add(self._build(entry, meta))
         except Exception:
             log.exception("audit_write_failed", event_type=entry.event_type)
+            telemetry.instruments.audit_write_failures.add(1, {"event_type": entry.event_type})
 
 
 def _row_hash(row: AuditEvent) -> bytes:

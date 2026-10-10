@@ -44,3 +44,13 @@ Thumbs.db
 
 # Local dev database (scripts/dev_stack.py)
 backend/.devdb/
+
+# Load-test session secrets (T-133), written by tests/load/data-seed/seed.py
+tests/load/credentials.json
+tests/load/results/
+
+# E2E stack data (T-134): a throwaway database cluster and mail
+backend/.e2edb/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/

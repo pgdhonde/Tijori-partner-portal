@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tijori_partner/core/events/live_events.dart';
 import 'package:tijori_partner/design_system/components/tj_display.dart';
 import 'package:tijori_partner/design_system/components/tj_feedback.dart';
 import 'package:tijori_partner/design_system/tokens.dart';
@@ -32,6 +35,27 @@ class DocumentsScreen extends ConsumerStatefulWidget {
 class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   late Future<List<SharedDocument>> _shared = _loadShared();
   late Future<List<RequestSummary>> _requests = _loadRequests();
+  StreamSubscription<LiveEvent>? _revocations;
+
+  @override
+  void initState() {
+    super.initState();
+    // A family's revocation removes its documents from this list at once
+    // (REQ-REV-003), not on the next visit.
+    _revocations = ref.read(liveEventsProvider).events.listen((e) {
+      if (e.type == 'access.revoked' && mounted) {
+        setState(() {
+          _shared = _loadShared();
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_revocations?.cancel());
+    super.dispose();
+  }
 
   Future<List<SharedDocument>> _loadShared() =>
       ref.read(sharingApiProvider).sharedDocuments();

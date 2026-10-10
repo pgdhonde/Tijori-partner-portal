@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        env: [staging, prod]
+        env: [staging, prod, dr]
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3

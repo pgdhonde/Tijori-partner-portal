@@ -276,18 +276,19 @@ class _Row<T> extends StatelessWidget {
         ],
       ),
     );
+    // The summary label introduces the row; its cells stay in the semantics
+    // tree, so buttons inside a row (Roles, Disable, Offboard...) remain
+    // reachable with a screen reader. Excluding them hid every row action.
     if (onTap == null) {
       return label == null
           ? content
-          : Semantics(label: label, excludeSemantics: true, child: content);
+          : Semantics(container: true, label: label, child: content);
     }
-    // With a summary label, the row is one semantics node: its summary plus
-    // the tap action, instead of the summary followed by every cell again.
     // Rows are focusable and open with Enter (REQ-UX-002 keyboard).
     return Semantics(
       button: true,
+      container: true,
       label: label,
-      excludeSemantics: label != null,
       onTap: label != null ? () => onTap!(row) : null,
       child: Material(
         color: TjColors.surface,

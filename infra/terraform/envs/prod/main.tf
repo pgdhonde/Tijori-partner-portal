@@ -44,6 +44,26 @@ variable "cloudflare_account_id" { type = string }
 variable "admin_allowed_email_domain" { type = string }
 variable "api_desired" { type = number }
 variable "api_max" { type = number }
+variable "dr_region" {
+  type    = string
+  default = "ap-south-2"
+}
+variable "dr" {
+  description = <<-EOT
+    The DR standby's outputs (envs/dr: bucket_arns, kms_key_arns). null until envs/dr exists;
+    then the DR module adds backup copies and S3 replication into it (ops/runbooks/dr.md).
+  EOT
+  type = object({
+    bucket_arns  = map(string)
+    kms_key_arns = map(string)
+  })
+  default = null
+}
+variable "origin_override" {
+  description = "Failover only: the DR load balancer's DNS name, so Cloudflare sends traffic there."
+  type        = string
+  default     = null
+}
 
 provider "aws" {
   region = var.aws_region
@@ -53,6 +73,19 @@ provider "aws" {
       Environment = var.env
       ManagedBy   = "terraform"
       DataClass   = "C2-C4" # see design §18.1
+    }
+  }
+}
+
+provider "aws" {
+  alias  = "dr"
+  region = var.dr_region
+  default_tags {
+    tags = {
+      Project     = "tijori-partner-portal"
+      Environment = var.env
+      ManagedBy   = "terraform"
+      DataClass   = "C2-C4"
     }
   }
 }
@@ -86,9 +119,26 @@ module "cloudflare" {
   account_id                 = var.cloudflare_account_id
   partner_hostname           = var.partner_hostname
   admin_hostname             = var.admin_hostname
-  origin_dns_name            = module.stack.alb_dns_name
+  origin_dns_name            = coalesce(var.origin_override, module.stack.alb_dns_name)
   admin_allowed_email_domain = var.admin_allowed_email_domain
 }
 
+module "dr" {
+  count  = var.dr == null ? 0 : 1
+  source = "../../modules/dr"
+  providers = {
+    aws    = aws
+    aws.dr = aws.dr
+  }
+  name                = "tijori-partner-${var.env}"
+  database_arn        = module.stack.database_arn
+  source_buckets      = module.stack.bucket_arns
+  source_kms_key_arns = module.stack.kms_key_arns
+  dr_buckets          = var.dr.bucket_arns
+  dr_kms_key_arns     = var.dr.kms_key_arns
+}
+
 output "alb_dns_name" { value = module.stack.alb_dns_name }
+output "database_arn" { value = module.stack.database_arn }
+output "kms_key_arns" { value = module.stack.kms_key_arns }
 output "buckets" { value = module.stack.bucket_names }

@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.writer import ActorType, AuditEntry, AuditWriter, RequestMeta, Result
 from app.authz.context import AuthContext
+from app.core import telemetry
 from app.core.clock import utcnow
 from app.core.errors import DomainError, ErrorCode
 from app.core.ids import Prefix, encode_id
@@ -215,8 +216,10 @@ class ShareService:
                 meta,
             )
             log.error("share_integrity_failure", share_id=str(env.id))
+            telemetry.instruments.share_integrity_failures.add(1)
             raise DomainError(ErrorCode.RESOURCE_NOT_FOUND)
         used = next(g for g in access.grants if g.id == wrapped.grant_id)
+        telemetry.instruments.share_key_released.add(1)
         await self.audit.record(
             s,
             self._entry(

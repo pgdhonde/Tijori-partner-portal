@@ -1,0 +1,131 @@
+# promtool test rules ops/prometheus/tests/*.yaml  (run from the repository root)
+rule_files:
+  - ../rules/security.yaml
+evaluation_interval: 1m
+
+tests:
+  # One integrity failure pages at once; none before it.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'share_integrity_failures_total{job="tijori-partner-api",instance="a"}'
+        values: '0x10 1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ShareIntegrityFailure
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ShareIntegrityFailure
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: security
+            exp_annotations:
+              summary: A share failed its integrity binding check
+              description: >-
+                1 key release(s) in the last 5 minutes were refused because the wrapped key,
+                grant, recipient or suite did not match. This can mean tampering with stored share records.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/share-integrity-failure.md
+
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'audit_write_failures_total{job="tijori-partner-api",event_type="authz.denied"}'
+        values: '0x10 3x10'
+      - series: 'audit_seal_failures_total{job="tijori-worker"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AuditWriteFailure
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: security
+            exp_annotations:
+              summary: Audit events could not be written
+              description: >-
+                3 audit write(s) failed in the last 5 minutes. Actions that need an audit
+                record fail closed, but denial records may be missing.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/audit-write-failure.md
+      - eval_time: 25m
+        alertname: AuditWriteFailure
+        exp_alerts: []  # resolved once no new failures arrive
+      - eval_time: 25m
+        alertname: AuditSealFailure
+        exp_alerts: []
+
+  # Sign-in failures: a day at 0.1/s, then 2/s for 15 minutes (20x).
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'auth_failures_total{job="tijori-partner-api",type="AUTH_INVALID_CREDENTIALS"}'
+        values: '0+6x1440 8640+120x15'
+    alert_rule_test:
+      - eval_time: 1440m
+        alertname: AuthFailureSpike
+        exp_alerts: []
+      - eval_time: 1452m
+        alertname: AuthFailureSpike
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: security
+            exp_annotations:
+              summary: Sign-in failures are more than 5x the daily baseline
+              description: >-
+                2 failed sign-ins per second over the last 5 minutes. Likely credential
+                stuffing or a broken client release.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/auth-failure-spike.md
+
+  # Below the floor: a quiet system with no baseline does not page on a few typos.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'auth_failures_total{job="tijori-partner-api",type="AUTH_MFA_INVALID"}'
+        values: '0+3x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AuthFailureSpike
+        exp_alerts: []
+
+  # Per-org denials: org B spikes, org A stays at its usual rate. PDP errors are not denials.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'authz_denials_total{job="tijori-partner-api",org_id="0190a",reason="CAPABILITY_MISSING"}'
+        values: '0+60x1460'
+      - series: 'authz_denials_total{job="tijori-partner-api",org_id="0190b",reason="RESOURCE_NOT_IN_SCOPE"}'
+        values: '0x1440 0+60x20'
+      - series: 'authz_denials_total{job="tijori-partner-api",org_id="0190c",reason="PDP_ERROR"}'
+        values: '0x1440 0+600x20'
+    alert_rule_test:
+      - eval_time: 1455m
+        alertname: AuthzDenialSpikeForOrg
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              team: security
+              org_id: '0190b'
+            exp_annotations:
+              summary: Permission denials spiked for one organisation
+              description: >-
+                Organisation 0190b hit 1 denials per second over 5 minutes,
+                more than 5x its daily baseline. Possible enumeration by a member, or a broken role change.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/authz-denial-spike.md
+      - eval_time: 1455m
+        alertname: PolicyDecisionErrors
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+            exp_annotations:
+              summary: The policy decision point is failing (requests answered 503)
+              description: >-
+                3k authorisation checks raised an error in the last 5 minutes. They fail closed,
+                so partners see "service unavailable".
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/pdp-errors.md

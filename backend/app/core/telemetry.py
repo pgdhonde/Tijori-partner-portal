@@ -80,6 +80,7 @@ class Instruments:
     auth_failures: Any
     queue_depth: Any
     outbox_lag: Any
+    relay_heartbeat: Any
     notification_failures: Any
     commission_failures: Any
     share_key_released: Any
@@ -88,17 +89,32 @@ class Instruments:
     audit_seal_failures: Any
 
 
+# The SDK's default buckets (0, 5, 10, 25 … 10000) assume milliseconds; these histograms are in
+# seconds. 0.15, 0.25 and 0.4 are the p95 targets of REQ-PERF-001 to 003, so the latency SLO
+# rules read them exactly.
+SECONDS_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.4, 0.5, 1.0, 2.5, 5.0, 10.0)
+
+
 def _instruments(meter: metrics.Meter) -> Instruments:
     return Instruments(
         http_duration=meter.create_histogram(
-            "http_server_duration_seconds", unit="s", description="API latency by route template"
+            "http_server_duration_seconds",
+            unit="s",
+            description="API latency by route template",
+            explicit_bucket_boundaries_advisory=SECONDS_BUCKETS,
         ),
-        db_duration=meter.create_histogram("db_query_duration_seconds", unit="s"),
-        cache_duration=meter.create_histogram("cache_duration_seconds", unit="s"),
+        db_duration=meter.create_histogram(
+            "db_query_duration_seconds", unit="s", explicit_bucket_boundaries_advisory=SECONDS_BUCKETS
+        ),
+        cache_duration=meter.create_histogram(
+            "cache_duration_seconds", unit="s", explicit_bucket_boundaries_advisory=SECONDS_BUCKETS
+        ),
         authz_denials=meter.create_counter("authz_denials_total"),
         auth_failures=meter.create_counter("auth_failures_total"),
         queue_depth=meter.create_up_down_counter("queue_depth"),
-        outbox_lag=meter.create_histogram("outbox_lag_seconds", unit="s"),
+        # Age of the oldest unpublished event, set by the relay each tick (alert: > 5 min).
+        outbox_lag=meter.create_gauge("outbox_lag_seconds", unit="s"),
+        relay_heartbeat=meter.create_gauge("outbox_relay_heartbeat_timestamp_seconds", unit="s"),
         notification_failures=meter.create_counter("notification_failures_total"),
         commission_failures=meter.create_counter("commission_processing_failures_total"),
         share_key_released=meter.create_counter("share_key_released_total"),

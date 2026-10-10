@@ -5697,6 +5697,7 @@
         "type": "object"
       },
       "ReviewQuestion": {
+        "additionalProperties": false,
         "properties": {
           "question": {
             "title": "Question",

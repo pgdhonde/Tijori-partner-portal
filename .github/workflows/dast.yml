@@ -1,0 +1,61 @@
+name: dast
+# T-131: OWASP ZAP against staging, weekly and before each release (REQ-SEC-013, REQ-TEST-006).
+# Findings are triaged per ops/runbooks/dast-triage.md; any HIGH or CRITICAL blocks a release.
+on:
+  schedule:
+    - cron: "41 3 * * 1" # Mondays 03:41 UTC
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release candidate tag being cleared"
+        required: false
+permissions:
+  contents: read
+  issues: write # ZAP files findings as an issue for triage
+concurrency:
+  group: dast-staging
+  cancel-in-progress: false
+jobs:
+  baseline:
+    name: ZAP baseline (SPA, unauthenticated)
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ vars.STAGING_PARTNER_URL }}
+          rules_file_name: .zap/rules.tsv
+          fail_action: true
+          cmd_options: "-a -j"
+  api:
+    name: ZAP API scan (authenticated, OpenAPI-driven)
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sign in the scan account
+        id: token
+        env:
+          DAST_TARGET: ${{ vars.STAGING_PARTNER_URL }}
+          DAST_EMAIL: ${{ secrets.DAST_EMAIL }}
+          DAST_PASSWORD: ${{ secrets.DAST_PASSWORD }}
+          DAST_TOTP_SECRET: ${{ secrets.DAST_TOTP_SECRET }}
+        run: |
+          pip install --quiet pyotp==2.9.0
+          token=$(python .github/scripts/dast_token.py)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - uses: zaproxy/action-api-scan@v0.9.0
+        env:
+          ZAP_AUTH_HEADER: Authorization
+          ZAP_AUTH_HEADER_VALUE: Bearer ${{ steps.token.outputs.token }}
+        with:
+          target: frontend/openapi/partner.json
+          format: openapi
+          rules_file_name: .zap/rules.tsv
+          fail_action: true
+          cmd_options: "-a -O ${{ vars.STAGING_PARTNER_URL }}"

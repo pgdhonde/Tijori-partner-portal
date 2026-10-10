@@ -100,7 +100,9 @@ class _StepUpDialogState extends State<_StepUpDialog> {
             ],
             TextField(
               controller: _code,
-              autofocus: true,
+              // Deliberately not autofocused: on Flutter web with the
+              // semantics tree on (screen readers), an autofocused field
+              // accepts no typed input.
               keyboardType: TextInputType.number,
               autofillHints: const [AutofillHints.oneTimeCode],
               inputFormatters: [

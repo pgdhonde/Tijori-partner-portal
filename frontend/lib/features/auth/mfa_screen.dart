@@ -64,25 +64,33 @@ class _MfaScreenState extends ConsumerState<MfaScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_error != null) ErrorBanner(errorMessage(_error!)),
-          TextField(
-            controller: _code,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: _useRecovery ? 'Recovery code' : '6-digit code',
-              border: const OutlineInputBorder(),
+          // Its own semantics node: otherwise the heading and help text
+          // merge into the field's name and a screen reader reads the
+          // whole card as its label.
+          Semantics(
+            container: true,
+            child: TextField(
+              controller: _code,
+              // Deliberately not autofocused: on Flutter web with the
+              // semantics tree on (screen readers), an autofocused field
+              // accepts no typed input.
+              decoration: InputDecoration(
+                labelText: _useRecovery ? 'Recovery code' : '6-digit code',
+                border: const OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 22, letterSpacing: 4),
+              keyboardType: _useRecovery
+                  ? TextInputType.text
+                  : TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: _useRecovery
+                  ? [LengthLimitingTextInputFormatter(16)]
+                  : [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+              onSubmitted: (_) => _submit(),
             ),
-            style: const TextStyle(fontSize: 22, letterSpacing: 4),
-            keyboardType: _useRecovery
-                ? TextInputType.text
-                : TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            inputFormatters: _useRecovery
-                ? [LengthLimitingTextInputFormatter(16)]
-                : [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-            onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 24),
           BusyButton(label: 'Verify', busy: _busy, onPressed: _submit),

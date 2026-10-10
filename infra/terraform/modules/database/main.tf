@@ -23,6 +23,19 @@ variable "deletion_protection" {
   type    = bool
   default = true
 }
+variable "replicate_source_db" {
+  description = <<-EOT
+    ARN of a primary in another region: this instance is then its cross-region read replica, the
+    DR warm standby (design §25). Setting it back to null promotes the replica to a standalone
+    primary in place (ops/runbooks/dr.md).
+  EOT
+  type        = string
+  default     = null
+}
+
+locals {
+  replica = var.replicate_source_db != null
+}
 
 resource "aws_db_subnet_group" "this" {
   name       = var.name
@@ -68,14 +81,17 @@ resource "aws_db_parameter_group" "this" {
 }
 
 resource "aws_db_instance" "this" {
+  # checkov:skip=CKV_AWS_157: Multi-AZ is var.multi_az: true in prod; the DR read replica (envs/dr) is single-AZ until promoted, then Multi-AZ.
   identifier     = var.name
   engine         = "postgres"
   engine_version = "16"
   instance_class = var.instance_class
 
-  db_name                     = "tijori_partner"
-  username                    = "tijori_admin"
-  manage_master_user_password = true
+  # A replica inherits the database, the master user and its password from the source.
+  replicate_source_db         = var.replicate_source_db
+  db_name                     = local.replica ? null : "tijori_partner"
+  username                    = local.replica ? null : "tijori_admin"
+  manage_master_user_password = local.replica ? null : true
 
   allocated_storage     = var.allocated_storage_gb
   max_allocated_storage = var.allocated_storage_gb * 4
@@ -130,5 +146,6 @@ resource "aws_iam_role_policy_attachment" "monitoring" {
 
 output "endpoint" { value = aws_db_instance.this.address }
 output "port" { value = aws_db_instance.this.port }
-output "master_secret_arn" { value = aws_db_instance.this.master_user_secret[0].secret_arn }
+output "arn" { value = aws_db_instance.this.arn }
+output "master_secret_arn" { value = try(aws_db_instance.this.master_user_secret[0].secret_arn, null) }
 output "security_group_id" { value = aws_security_group.db.id }

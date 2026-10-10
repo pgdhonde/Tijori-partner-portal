@@ -10,12 +10,14 @@ so the relay delivers at least once; consumers deduplicate by event ID (inbox).
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.core import telemetry
 from app.core.broker import Broker, BrokerUnavailable
 from app.core.clock import utcnow
 from app.core.config import Surface
@@ -27,6 +29,7 @@ log = get_logger(__name__)
 BATCH_SIZE = 500
 RELAY_LOCK_KEY = 0x7451_0001  # arbitrary, stable per role
 SCHEDULER_LOCK_KEY = 0x7451_0002
+LAG_SAMPLE_S = 15.0
 
 
 class Leadership:
@@ -122,10 +125,20 @@ class OutboxRelay:
                 published += 1
         return published
 
+    async def sample_lag(self) -> None:
+        """Export the outbox lag and a heartbeat; the alerts fire on either going stale or high."""
+        try:
+            telemetry.instruments.outbox_lag.set(await outbox_lag_seconds(self._db))
+        except Exception:
+            log.exception("outbox_lag_sample_failed")
+            return
+        telemetry.instruments.relay_heartbeat.set(time.time())
+
     async def run(
         self, lease: Leadership, *, idle_sleep_s: float = 0.5, stop: asyncio.Event | None = None
     ) -> None:
         stop = stop or asyncio.Event()
+        sampled = 0.0
         while not stop.is_set():
             if not await lease.try_acquire():
                 await asyncio.sleep(5)
@@ -135,6 +148,9 @@ class OutboxRelay:
             except Exception:
                 log.exception("relay_batch_failed")
                 count = 0
+            if time.monotonic() - sampled >= LAG_SAMPLE_S:
+                sampled = time.monotonic()
+                await self.sample_lag()
             if count == 0:
                 await asyncio.sleep(idle_sleep_s)
 

@@ -1,0 +1,119 @@
+# promtool test rules ops/prometheus/tests/*.yaml  (run from the repository root)
+rule_files:
+  - ../rules/slo.yaml
+evaluation_interval: 1m
+
+tests:
+  # 10% of partner requests fail: the fast availability alert fires; the admin API is healthy.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="200"}'
+        values: '0+540x90'
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="503"}'
+        values: '0+60x90'
+      - series: 'http_server_duration_seconds_count{job="tijori-admin-api",status="200"}'
+        values: '0+60x90'
+      - series: 'http_server_duration_seconds_count{job="tijori-admin-api",status="500"}'
+        values: '0+6x90'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PartnerApiErrorBudgetBurnFast
+        exp_alerts: []  # pending: the condition must hold for 2 minutes
+      - eval_time: 70m
+        alertname: PartnerApiErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+              job: tijori-partner-api
+            exp_annotations:
+              summary: Partner API is burning its availability budget fast
+              description: >-
+                10% of partner API requests failed over the last 5 minutes;
+                at this rate 2% of the monthly error budget goes every hour.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/slo-burn.md
+    promql_expr_test:
+      - expr: tj:http_errors:ratio_rate5m
+        eval_time: 30m
+        exp_samples:
+          - labels: 'tj:http_errors:ratio_rate5m{job="tijori-partner-api"}'
+            value: 0.1
+          - labels: 'tj:http_errors:ratio_rate5m{job="tijori-admin-api"}'
+            value: 0.09090909090909091
+
+  # 0.1% errors is exactly the budget: no burn alert.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="200"}'
+        values: '0+999x420'
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="500"}'
+        values: '0+1x420'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: PartnerApiErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: PartnerApiErrorBudgetBurnSlow
+        exp_alerts: []
+
+  # A steady 1% error rate: below the fast threshold (1.44%), above the slow one (0.6%).
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="200"}'
+        values: '0+990x420'
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",status="500"}'
+        values: '0+10x420'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: PartnerApiErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: PartnerApiErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+              job: tijori-partner-api
+            exp_annotations:
+              summary: Partner API is steadily burning its availability budget
+              description: >-
+                1% of partner API requests failed over the last 30 minutes;
+                at this rate 5% of the monthly error budget goes every 6 hours.
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/slo-burn.md
+
+  # Latency: 80% of requests are slower than 250 ms.
+  - interval: 1m
+    external_labels:
+      runbook_base: https://runbooks.example/ops/runbooks
+    input_series:
+      - series: 'http_server_duration_seconds_bucket{job="tijori-partner-api",route="/api/v1/partner/families",le="0.25"}'
+        values: '0+120x90'
+      - series: 'http_server_duration_seconds_bucket{job="tijori-partner-api",route="/api/v1/partner/families",le="0.5"}'
+        values: '0+600x90'
+      - series: 'http_server_duration_seconds_bucket{job="tijori-partner-api",route="/api/v1/partner/families",le="+Inf"}'
+        values: '0+600x90'
+      - series: 'http_server_duration_seconds_count{job="tijori-partner-api",route="/api/v1/partner/families",status="200"}'
+        values: '0+600x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: PartnerApiLatencyBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: platform
+              job: tijori-partner-api
+            exp_annotations:
+              summary: Most partner API requests are slower than 250 ms
+              description: >-
+                80% of partner API requests took longer than 250 ms
+                over the last 5 minutes (SLO: at most 5%).
+              runbook_url: https://runbooks.example/ops/runbooks/alerts/slo-burn.md
+      - eval_time: 70m
+        alertname: PartnerApiErrorBudgetBurnFast
+        exp_alerts: []

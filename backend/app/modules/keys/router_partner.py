@@ -23,6 +23,7 @@ from app.modules.keys import crypto_verify as cv
 from app.modules.keys import schemas as sc
 from app.modules.keys.models import UserKey
 from app.modules.keys.service import KeyService
+from app.modules.team.models import PartnerUser
 from app.ports.email import EmailMessage
 
 router = APIRouter(prefix="/partner", tags=["keys"])
@@ -122,8 +123,12 @@ async def list_member_keys(
     user_id: str, request: Request, principal: Principal = authorize(Capability.USER_READ)
 ) -> sc.KeyList:
     svc, keys = _svc(request)
+    uid = _id(Prefix.USER, user_id)
     async with svc.db.transaction(principal.ctx.rls) as s:
-        rows = await keys.list_for_user(s, _id(Prefix.USER, user_id))
+        # Someone outside the organisation is "not found", exactly like an ID that never existed.
+        if (await s.execute(select(PartnerUser.id).where(PartnerUser.id == uid))).first() is None:
+            raise DomainError(ErrorCode.RESOURCE_NOT_FOUND)
+        rows = await keys.list_for_user(s, uid)
         return sc.KeyList(data=await _out(s, rows, None))
 
 

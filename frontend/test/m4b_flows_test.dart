@@ -158,6 +158,41 @@ void main() {
       expect(events.first.ids('share_ids'), ['shr_a']);
     });
 
+    testWidgets('revocation removes the document from the list', (
+      tester,
+    ) async {
+      final frames = StreamController<String>.broadcast();
+      final api = FakePartnerApi()
+        ..deviceKey = true
+        ..shared.add(FakePartnerApi.sharedDoc('shr_a'))
+        ..shareMeta['shr_a'] = FakePartnerApi.shareMetaFor('shr_a');
+      await pumpApp(
+        tester,
+        keyStore: FakeKeyStore(),
+        api: api,
+        extraOverrides: [
+          liveEventsProvider.overrideWith(
+            (ref) => LiveEvents(
+              ref.watch(apiClientProvider),
+              opener: (_, _) => frames.stream,
+            ),
+          ),
+        ],
+      );
+      await signInWithTotp(tester);
+      await open(tester, 'Documents');
+      expect(find.text('Text'), findsOneWidget);
+      api.shared.clear(); // the family revoked: the server no longer lists it
+      frames.add(
+        'event: access.revoked\ndata: {"type":"access.revoked", '
+        '"share_ids":["shr_a"], "permission_ids":["pgr_1"]}\n\n',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Text'), findsNothing);
+      expect(find.text('Nothing shared with you yet'), findsOneWidget);
+      await frames.close();
+    });
+
     testWidgets('revocation purges an open document at once', (tester) async {
       final frames = StreamController<String>.broadcast();
       tester.view.physicalSize = const Size(1440, 1600);

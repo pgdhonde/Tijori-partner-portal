@@ -40,7 +40,7 @@ resource "aws_s3_bucket" "this" {
   # checkov:skip=CKV_AWS_145: SSE-KMS is aws_s3_bucket_server_side_encryption_configuration.this (same).
   # checkov:skip=CKV2_AWS_61: Lifecycle is aws_s3_bucket_lifecycle_configuration.this; audit-worm is governed by Object Lock.
   # checkov:skip=CKV2_AWS_62: Uploads are confirmed through the API (T-016), not S3 events.
-  # checkov:skip=CKV_AWS_144: Cross-region replication to ap-south-2 is the DR task T-136 (design 25), tracked in tasks.md 1.4.
+  # checkov:skip=CKV_AWS_144: Replication is aws_s3_bucket_replication_configuration in modules/dr (T-136), applied from envs/prod; the DR buckets are themselves the replicas.
   for_each            = local.buckets
   bucket              = "${var.prefix}-${each.key}"
   object_lock_enabled = each.key == "audit-worm"

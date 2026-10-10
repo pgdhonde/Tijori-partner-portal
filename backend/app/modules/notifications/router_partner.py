@@ -209,12 +209,12 @@ async def stream_events(
     svc: Any, ctx: AuthContext, *, heartbeat_s: float, revalidate_s: float, max_s: float = MAX_LIFETIME_S
 ) -> AsyncIterator[bytes]:
     pubsub = svc.redis.pubsub()
-    await pubsub.subscribe(channel(ctx.user_id))
     loop = asyncio.get_running_loop()
     next_beat = loop.time() + heartbeat_s
     next_check = loop.time() + revalidate_s
     end = loop.time() + max_s
     try:
+        await pubsub.subscribe(channel(ctx.user_id))
         yield b"retry: 5000\n\n"
         while True:
             now = loop.time()
@@ -253,6 +253,10 @@ async def event_stream(request: Request, ctx: AuthContext = session()) -> Stream
     svc: Any = services_of(request)
     if svc.redis is None:
         raise DomainError(ErrorCode.SERVICE_UNAVAILABLE)  # the client falls back to polling
+    try:
+        await svc.redis.ping()  # an unreachable Redis is a 503 now, not a broken stream later
+    except (RedisError, OSError):
+        raise DomainError(ErrorCode.SERVICE_UNAVAILABLE) from None
     return StreamingResponse(
         stream_events(
             svc,

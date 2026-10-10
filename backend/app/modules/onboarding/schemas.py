@@ -165,7 +165,7 @@ class AgreementStatusOut(BaseModel):
     accepted_at: datetime | None = None
 
 
-class ReviewQuestion(BaseModel):
+class ReviewQuestion(Strict):
     section: str | None = None
     question: str
 

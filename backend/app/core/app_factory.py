@@ -17,6 +17,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core import telemetry
 from app.core.config import Settings, Surface
 from app.core.errors import DomainError, ErrorCode, FieldError
 from app.core.health import ReadinessRegistry, health_router
@@ -60,6 +61,19 @@ _HTTP_STATUS_CODES = {
     429: ErrorCode.RATE_LIMITED,
     503: ErrorCode.SERVICE_UNAVAILABLE,
 }
+
+
+# Counted as ``auth_failures_total{type}``; a spike alerts (design §24). Expired sessions and
+# missing tokens are normal traffic, so they are not counted.
+AUTH_FAILURES = frozenset(
+    {
+        ErrorCode.AUTH_INVALID_CREDENTIALS,
+        ErrorCode.AUTH_MFA_INVALID,
+        ErrorCode.AUTH_ACCOUNT_LOCKED,
+        ErrorCode.AUTH_TOKEN_INVALID,
+        ErrorCode.AUTH_CSRF_FAILED,
+    }
+)
 
 
 def field_errors(errors: Sequence[Mapping[str, Any]]) -> list[FieldError]:
@@ -115,6 +129,8 @@ def create_app(
 
     @app.exception_handler(DomainError)
     async def domain_error_handler(request: Request, exc: DomainError) -> Response:
+        if exc.code in AUTH_FAILURES:
+            telemetry.instruments.auth_failures.add(1, {"type": exc.code.name})
         return problem_response(exc.code, request_id_of(request.scope), exc.errors, exc.headers or None)
 
     @app.exception_handler(StarletteHTTPException)

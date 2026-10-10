@@ -87,6 +87,7 @@ def start_database() -> pg.PgCluster:
     cluster = pg.PgCluster("127.0.0.1", PORT, "postgres", None)
     if fresh:
         asyncio.run(pg._prepare(cluster))
+    asyncio.run(pg.ensure_nologin_roles(cluster))  # roles added after this cluster was created
     pg.migrate(cluster)
     return cluster
 

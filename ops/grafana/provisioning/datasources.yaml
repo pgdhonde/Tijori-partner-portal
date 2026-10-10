@@ -1,0 +1,26 @@
+# Grafana datasource provisioning (T-135). The dashboards reference these UIDs.
+# Secrets come from files mounted from Secrets Manager; nothing secret is in this repository.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${TJ_PROMETHEUS_URL}
+    isDefault: true
+    jsonData:
+      timeInterval: 30s
+  # Read-only role on the PostgreSQL read replica (never the primary). The role is granted
+  # admin_read only; the business dashboard queries aggregates, never personal columns.
+  - name: Reporting (replica)
+    uid: reporting-pg
+    type: grafana-postgresql-datasource
+    url: ${TJ_REPORTING_PG_HOST}:5432
+    user: grafana_reporting
+    jsonData:
+      database: tijori_partner
+      sslmode: verify-full
+      postgresVersion: 1600
+      maxOpenConns: 2
+    secureJsonData:
+      password: $__file{/etc/grafana/secrets/reporting_pg_password}

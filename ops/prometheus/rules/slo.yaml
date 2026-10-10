@@ -1,0 +1,116 @@
+# SLO burn-rate rules (T-135, REQ-OBS-004, REQ-AVAIL-001, REQ-PERF-002; design §24).
+#
+# Availability: 99.9% of partner API requests succeed (non-5xx) over 30 days; error budget 0.1%.
+# Latency: 95% of partner API requests finish within 250 ms; "slow" budget 5%.
+#
+# Multi-window, multi-burn-rate alerts (Google SRE workbook, chapter 5):
+#   fast: 2% of the monthly budget in 1 h  -> burn rate 14.4, confirmed over 5 m
+#   slow: 5% of the monthly budget in 6 h  -> burn rate 6,    confirmed over 30 m
+# The short window makes an alert resolve soon after the problem stops.
+#
+# The histogram is exported by the API through the OTel collector; `job` is the OTel
+# service.name (tijori-partner-api, tijori-customer-api, tijori-admin-api).
+groups:
+  - name: tijori-slo-recording
+    interval: 30s
+    rules:
+      - record: tj:http_requests:rate5m
+        expr: sum by (job) (rate(http_server_duration_seconds_count[5m]))
+      # Error ratio over each window used by the burn-rate alerts.
+      - record: tj:http_errors:ratio_rate5m
+        expr: |
+          sum by (job) (rate(http_server_duration_seconds_count{status=~"5.."}[5m]))
+            / sum by (job) (rate(http_server_duration_seconds_count[5m]))
+      - record: tj:http_errors:ratio_rate30m
+        expr: |
+          sum by (job) (rate(http_server_duration_seconds_count{status=~"5.."}[30m]))
+            / sum by (job) (rate(http_server_duration_seconds_count[30m]))
+      - record: tj:http_errors:ratio_rate1h
+        expr: |
+          sum by (job) (rate(http_server_duration_seconds_count{status=~"5.."}[1h]))
+            / sum by (job) (rate(http_server_duration_seconds_count[1h]))
+      - record: tj:http_errors:ratio_rate6h
+        expr: |
+          sum by (job) (rate(http_server_duration_seconds_count{status=~"5.."}[6h]))
+            / sum by (job) (rate(http_server_duration_seconds_count[6h]))
+      # Share of requests slower than 250 ms (the 0.25 bucket is exact, see SECONDS_BUCKETS).
+      - record: tj:http_slow:ratio_rate5m
+        expr: |
+          1 - sum by (job) (rate(http_server_duration_seconds_bucket{le="0.25"}[5m]))
+            / sum by (job) (rate(http_server_duration_seconds_count[5m]))
+      - record: tj:http_slow:ratio_rate30m
+        expr: |
+          1 - sum by (job) (rate(http_server_duration_seconds_bucket{le="0.25"}[30m]))
+            / sum by (job) (rate(http_server_duration_seconds_count[30m]))
+      - record: tj:http_slow:ratio_rate1h
+        expr: |
+          1 - sum by (job) (rate(http_server_duration_seconds_bucket{le="0.25"}[1h]))
+            / sum by (job) (rate(http_server_duration_seconds_count[1h]))
+      - record: tj:http_slow:ratio_rate6h
+        expr: |
+          1 - sum by (job) (rate(http_server_duration_seconds_bucket{le="0.25"}[6h]))
+            / sum by (job) (rate(http_server_duration_seconds_count[6h]))
+      # p95 per route, for dashboards (not alerted on: low-traffic routes are noisy).
+      - record: tj:http_latency:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (job, route, le) (rate(http_server_duration_seconds_bucket[5m])))
+
+  - name: tijori-slo-alerts
+    rules:
+      - alert: PartnerApiErrorBudgetBurnFast
+        expr: |
+          tj:http_errors:ratio_rate1h{job="tijori-partner-api"} > (14.4 * 0.001)
+            and tj:http_errors:ratio_rate5m{job="tijori-partner-api"} > (14.4 * 0.001)
+        for: 2m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: Partner API is burning its availability budget fast
+          description: >-
+            {{ $value | humanizePercentage }} of partner API requests failed over the last 5 minutes;
+            at this rate 2% of the monthly error budget goes every hour.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/slo-burn.md"
+      - alert: PartnerApiErrorBudgetBurnSlow
+        expr: |
+          tj:http_errors:ratio_rate6h{job="tijori-partner-api"} > (6 * 0.001)
+            and tj:http_errors:ratio_rate30m{job="tijori-partner-api"} > (6 * 0.001)
+        for: 15m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: Partner API is steadily burning its availability budget
+          description: >-
+            {{ $value | humanizePercentage }} of partner API requests failed over the last 30 minutes;
+            at this rate 5% of the monthly error budget goes every 6 hours.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/slo-burn.md"
+      - alert: PartnerApiLatencyBudgetBurnFast
+        expr: |
+          tj:http_slow:ratio_rate1h{job="tijori-partner-api"} > (14.4 * 0.05)
+            and tj:http_slow:ratio_rate5m{job="tijori-partner-api"} > (14.4 * 0.05)
+        for: 2m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: Most partner API requests are slower than 250 ms
+          description: >-
+            {{ $value | humanizePercentage }} of partner API requests took longer than 250 ms
+            over the last 5 minutes (SLO: at most 5%).
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/slo-burn.md"
+      - alert: PartnerApiLatencyBudgetBurnSlow
+        expr: |
+          tj:http_slow:ratio_rate6h{job="tijori-partner-api"} > (6 * 0.05)
+            and tj:http_slow:ratio_rate30m{job="tijori-partner-api"} > (6 * 0.05)
+        for: 15m
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: Partner API latency is steadily above its SLO
+          description: >-
+            {{ $value | humanizePercentage }} of partner API requests took longer than 250 ms
+            over the last 30 minutes (SLO: at most 5%).
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/slo-burn.md"

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
+import json
+import sys
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -526,3 +530,44 @@ async def test_dsr_corrects_and_deletes_invitation_details(
         await conn.close()
     listed = (await admin_client.get(url, headers=compliance, params={"status": "COMPLETED"})).json()
     assert len(listed) == 2
+
+
+def _dr_verify() -> Any:
+    path = Path(__file__).resolve().parents[2] / "scripts" / "dr_verify.py"
+    spec = importlib.util.spec_from_file_location("dr_verify", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["dr_verify"] = module  # dataclasses resolve their module through sys.modules
+    spec.loader.exec_module(module)
+    return module
+
+
+async def test_dr_verification_checks_seals_worm_copy_and_rpo(
+    client: Client, customer_client: Client, pipeline: Any, services: Services, team: Team
+) -> None:
+    dr = _dr_verify()
+    await shared_and_opened(client, customer_client, team)
+    async with pipeline.db.transaction(RlsContext(Surface.PARTNER, None)) as s:
+        assert await pipeline.sealer.seal_due(s, now=utcnow() + timedelta(minutes=20)) >= 1
+
+    report = await dr.verify_restore(pipeline.db, services.store, failure_at=utcnow() + timedelta(minutes=1))
+    assert report.ok, report
+    assert report.seal_mismatches == []
+    assert report.worm_matches_last_seal
+    assert report.rpo_seconds is not None
+    assert report.rpo_seconds < 120
+
+    # The primary failed ten minutes after the last commit that reached the copy: RPO missed.
+    late = await dr.verify_restore(pipeline.db, services.store, failure_at=utcnow() + timedelta(minutes=10))
+    assert not late.rpo_within_objective
+    assert not late.ok
+
+    # The database and the WORM bucket disagree about the newest seal: not trusted.
+    store: Any = services.store
+    where = max((w for w in store.objects if w[1].startswith("audit-seals/")), key=lambda w: w[1])
+    copy = json.loads(store.objects[where])
+    store.objects[where] = json.dumps({**copy, "seal_hash": "00" * 32}).encode()
+    forged = await dr.verify_restore(pipeline.db, services.store, failure_at=utcnow())
+    assert not forged.worm_matches_last_seal
+    assert not forged.ok

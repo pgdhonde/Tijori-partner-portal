@@ -1,0 +1,82 @@
+# Platform alerts (T-135; design §24, §14.2, §25).
+#
+# Sources beyond the API's own OTel metrics:
+#   rabbitmq_detailed_*             RabbitMQ's prometheus plugin, scraped at
+#                                   /metrics/detailed?family=queue_coarse_metrics (one series per queue).
+#   probe_ssl_earliest_cert_expiry  blackbox exporter probing the public hostnames.
+#   aws_backup_*                    CloudWatch exporter (YACE), namespace AWS/Backup; the plan is
+#                                   defined in infra/terraform/modules/dr.
+groups:
+  - name: tijori-platform-alerts
+    rules:
+      - alert: OutboxLagHigh
+        expr: max(outbox_lag_seconds) > 300
+        for: 2m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: Domain events are more than 5 minutes behind
+          description: >-
+            The oldest unpublished outbox event is {{ $value | humanizeDuration }} old. Notifications,
+            revocation fan-out and commissions are delayed.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/outbox-lag.md"
+      - alert: OutboxRelayStalled
+        # The relay sets a heartbeat every 15 s while it holds leadership.
+        expr: |
+          (time() - max(outbox_relay_heartbeat_timestamp_seconds)) > 120
+            or absent(outbox_relay_heartbeat_timestamp_seconds)
+        for: 5m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: No outbox relay is publishing events
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/outbox-lag.md"
+      - alert: DeadLetterQueueNotEmpty
+        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.dlq"}) > 0
+        for: 5m
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: Messages are waiting in {{ $labels.queue }}
+          description: >-
+            {{ $value | humanize }} message(s) failed every delivery attempt and were dead-lettered.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/dlq.md"
+      - alert: NotificationDeliveryFailures
+        expr: sum by (channel) (increase(notification_failures_total[1h])) > 10
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: "{{ $value | humanize }} {{ $labels.channel }} notifications failed for good in the last hour"
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/notification-failures.md"
+      - alert: CommissionProcessingFailure
+        expr: sum(increase(commission_processing_failures_total[15m])) > 0
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: A billing event could not be turned into a commission entry
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/commission-failures.md"
+      - alert: CertificateExpiresSoon
+        expr: (min by (instance) (probe_ssl_earliest_cert_expiry) - time()) < 14 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: The certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }}
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/certificate-expiry.md"
+      - alert: BackupJobFailed
+        expr: |
+          max(aws_backup_number_of_backup_jobs_failed_sum) > 0
+            or max(aws_backup_number_of_copy_jobs_failed_sum) > 0
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: A backup or its cross-region copy failed
+          description: Without the copy, the DR region cannot meet RPO 5 minutes / RTO 4 hours.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/backup-failure.md"

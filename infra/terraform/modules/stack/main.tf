@@ -23,6 +23,29 @@ variable "azs" {
   default = ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
 }
 variable "api_max" { type = number }
+variable "app_env" {
+  description = "TJ_ENV for the application when it differs from env (the DR stack runs as prod)."
+  type        = string
+  default     = null
+}
+variable "standby" {
+  description = <<-EOT
+    DR pilot light in ap-south-2 (design §25, ops/runbooks/dr.md): every service starts with 0
+    tasks, so nothing writes while the database is a read replica. Failover scales them up.
+  EOT
+  type        = bool
+  default     = false
+}
+variable "db_replicate_source" {
+  description = "Primary database ARN when this stack's database is its cross-region read replica."
+  type        = string
+  default     = null
+}
+variable "kms_replica_of" {
+  description = "KMS classes replicated from the primary region (see modules/kms)."
+  type        = map(string)
+  default     = {}
+}
 
 locals {
   name   = "tijori-partner-${var.env}"
@@ -30,9 +53,12 @@ locals {
 }
 
 module "kms" {
-  source = "../kms"
-  name   = local.name
+  source     = "../kms"
+  name       = local.name
+  replica_of = var.kms_replica_of
 }
+
+data "aws_region" "current" {}
 
 module "network" {
   source             = "../network"
@@ -85,6 +111,7 @@ module "database" {
   instance_class            = var.db_instance_class
   multi_az                  = var.db_multi_az
   kms_key_arn               = module.kms.key_arns["database"]
+  replicate_source_db       = var.db_replicate_source
 }
 
 module "cache" {
@@ -289,7 +316,7 @@ data "aws_iam_policy_document" "worker" {
 locals {
   image = "${var.ecr_registry}/tijori-partner-backend:${var.image_tag}"
   common_env = {
-    TJ_ENV                     = var.env
+    TJ_ENV                     = coalesce(var.app_env, var.env)
     TJ_PARTNER_ALLOWED_ORIGINS = jsonencode([var.partner_origin])
     TJ_PUBLIC_BASE_URL         = var.partner_origin
     TJ_WEBAUTHN_ORIGIN         = var.partner_origin
@@ -322,16 +349,16 @@ module "ecs" {
       port             = 8080
       cpu              = 256
       memory           = 512
-      desired_count    = 2
+      desired_count    = var.standby ? 0 : 2
       target_group_arn = module.edge.web_target_group_arn
-      environment      = { TJ_CONNECT_SRC = "https://${local.prefix}-shares.s3.ap-south-1.amazonaws.com" }
+      environment      = { TJ_CONNECT_SRC = "https://${local.prefix}-shares.s3.${data.aws_region.current.region}.amazonaws.com" }
     }
     partner-api = {
       image            = local.image
       port             = 8000
       cpu              = 1024
       memory           = 2048
-      desired_count    = var.api_desired
+      desired_count    = var.standby ? 0 : var.api_desired
       max_count        = var.api_max
       target_group_arn = module.edge.api_target_group_arn
       environment      = merge(local.common_env, { TJ_ENTRYPOINT = "partner_api" })
@@ -343,7 +370,7 @@ module "ecs" {
       command       = ["python", "-m", "app.entrypoints.relay"]
       cpu           = 256
       memory        = 512
-      desired_count = 2 # leader election: one publishes, one waits
+      desired_count = var.standby ? 0 : 2 # leader election: one publishes, one waits
       environment   = local.common_env
       secrets       = merge(local.app_secrets, { TJ_DATABASE_URL = aws_secretsmanager_secret.db["partner_worker"].arn })
     }
@@ -352,7 +379,7 @@ module "ecs" {
       command       = ["python", "-m", "app.entrypoints.scheduler"]
       cpu           = 256
       memory        = 512
-      desired_count = 2
+      desired_count = var.standby ? 0 : 2
       environment   = local.common_env
       secrets       = merge(local.app_secrets, { TJ_DATABASE_URL = aws_secretsmanager_secret.db["partner_worker"].arn })
     }
@@ -361,7 +388,7 @@ module "ecs" {
       command          = ["python", "-m", "app.entrypoints.worker"]
       cpu              = 512
       memory           = 1024
-      desired_count    = 2
+      desired_count    = var.standby ? 0 : 2
       max_count        = 10
       environment      = local.common_env
       secrets          = merge(local.app_secrets, { TJ_DATABASE_URL = aws_secretsmanager_secret.db["partner_worker"].arn })
@@ -373,3 +400,6 @@ module "ecs" {
 output "alb_dns_name" { value = module.edge.alb_dns_name }
 output "bucket_names" { value = module.storage.bucket_names }
 output "database_endpoint" { value = module.database.endpoint }
+output "database_arn" { value = module.database.arn }
+output "bucket_arns" { value = module.storage.bucket_arns }
+output "kms_key_arns" { value = module.kms.key_arns }

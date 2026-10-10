@@ -4,6 +4,9 @@ on:
     paths: ["backend/**", "frontend/web/js/**", "frontend/test/js/**", "frontend/test/fixtures/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
+  # Nightly: the whole suite, including tests/faults (T-132) and tests/security (T-131), on main.
+  schedule:
+    - cron: "23 1 * * *"
 permissions:
   contents: read
 concurrency:

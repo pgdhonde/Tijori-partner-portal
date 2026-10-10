@@ -1,0 +1,45 @@
+name: ops
+on:
+  pull_request:
+    paths: ["ops/**", "backend/app/core/telemetry.py", ".github/workflows/ops.yml"]
+permissions:
+  contents: read
+jobs:
+  rules-and-dashboards:
+    runs-on: ubuntu-24.04
+    env:
+      PROMETHEUS_VERSION: "3.5.0"
+      ALERTMANAGER_VERSION: "0.28.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install promtool and amtool (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          for tool in "prometheus:$PROMETHEUS_VERSION" "alertmanager:$ALERTMANAGER_VERSION"; do
+            name="${tool%%:*}"; version="${tool##*:}"
+            base="https://github.com/prometheus/$name/releases/download/v$version"
+            curl -fsSLO "$base/$name-$version.linux-amd64.tar.gz"
+            curl -fsSL "$base/sha256sums.txt" | grep "$name-$version.linux-amd64.tar.gz" | sha256sum -c -
+            tar xzf "$name-$version.linux-amd64.tar.gz"
+            echo "$RUNNER_TEMP/$name-$version.linux-amd64" >> "$GITHUB_PATH"
+          done
+      - name: Check rule syntax
+        run: promtool check rules ops/prometheus/rules/*.yaml
+      - name: Rule unit tests
+        run: promtool test rules ops/prometheus/tests/*.yaml
+      - name: Alertmanager config and routes
+        run: |
+          set -euo pipefail
+          cfg=ops/alertmanager/alertmanager.yml
+          amtool check-config "$cfg"
+          route() { expected="$1"; shift; amtool config routes test --config.file="$cfg" --verify.receivers="$expected" "$@"; }
+          route security-page   alertname=ShareIntegrityFailure severity=page team=security
+          route security-ticket alertname=AuthzDenialSpikeForOrg severity=ticket team=security org_id=x
+          route platform-page   alertname=OutboxLagHigh severity=page team=platform
+          route alerts-channel  alertname=DeadLetterQueueNotEmpty severity=ticket team=platform
+      - name: Dashboards are generated from ops/grafana/generate.py
+        run: python ops/grafana/generate.py --check

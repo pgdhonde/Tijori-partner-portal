@@ -1,0 +1,12 @@
+{
+  "name": "tijori-partner-e2e",
+  "private": true,
+  "description": "Playwright end-to-end tests for the critical partner journeys (T-134).",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

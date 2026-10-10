@@ -161,6 +161,18 @@ def start_cluster() -> PgCluster | None:
     return PgCluster("127.0.0.1", port, "postgres", None, data_dir=data, pg_ctl=pg_ctl)
 
 
+async def ensure_nologin_roles(cluster: PgCluster) -> None:
+    """Roles added by later milestones, for clusters created before them (idempotent)."""
+    admin = await asyncpg.connect(cluster.dsn(cluster.admin_user, "postgres"))
+    try:
+        for role in ("partner_rls_definer", "partner_retention"):
+            if not await admin.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", role):
+                await admin.execute(f"CREATE ROLE {role} NOLOGIN BYPASSRLS")
+            await admin.execute(f"GRANT {role} TO partner_migrator")
+    finally:
+        await admin.close()
+
+
 async def _prepare(cluster: PgCluster) -> None:
     admin = await asyncpg.connect(cluster.dsn(cluster.admin_user, "postgres"))
     try:

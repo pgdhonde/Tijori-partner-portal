@@ -173,15 +173,22 @@ def _cipher(settings: Settings, *, local: bool) -> FieldCipher:
 
 
 def build_worker_consumers(
-    settings: Settings, db: Database, *, email: EmailSender | None = None, redis: Redis | None = None
+    settings: Settings,
+    db: Database,
+    *,
+    email: EmailSender | None = None,
+    redis: Redis | None = None,
+    core: CorePlatformPort | None = None,
+    store: ObjectStore | None = None,
 ) -> list[Consumer]:
     """Event consumers that need keys or adapters (run by app.entrypoints.worker as partner_worker)."""
     local = settings.env in (Environment.DEV, Environment.CI)
     cipher = _cipher(settings, local=local)
     blind_index = BlindIndex(_key_bytes(settings.blind_index_key, name="blind_index_key", dev_fallback=local))
-    store, antivirus, kyc, _ = _adapters(settings, local=local, store=None, kyc=None)
+    store, antivirus, kyc, _ = _adapters(settings, local=local, store=store, kyc=None)
     audit = AuditWriter(cipher, db)
-    core: CorePlatformPort = FakeCoreAdapter() if local else UnavailableCore()
+    if core is None:
+        core = FakeCoreAdapter() if local else UnavailableCore()
     if redis is None and _secret(settings.redis_url):
         redis = Redis.from_url(
             _secret(settings.redis_url) or "", socket_timeout=0.5, socket_connect_timeout=0.5

@@ -1,0 +1,97 @@
+# Security alerts (T-135, REQ-OBS-004; design §24, §17.1).
+#
+# Integrity and audit failures alert on the first occurrence: either means a control that must
+# never fail did. Spikes compare the last 5 minutes with the trailing day, with a floor so a
+# quiet system does not page on two typos.
+groups:
+  - name: tijori-security-recording
+    interval: 30s
+    rules:
+      - record: tj:auth_failures:rate5m
+        expr: sum(rate(auth_failures_total[5m]))
+      - record: tj:auth_failures:rate1d
+        expr: sum(rate(auth_failures_total[1d]))
+      # org_id is the organisation UUID (no names), so the per-org alert carries no PII.
+      - record: tj:authz_denials:rate5m_by_org
+        expr: sum by (org_id) (rate(authz_denials_total{reason!="PDP_ERROR"}[5m]))
+      - record: tj:authz_denials:rate1d_by_org
+        expr: sum by (org_id) (rate(authz_denials_total{reason!="PDP_ERROR"}[1d]))
+
+  - name: tijori-security-alerts
+    rules:
+      - alert: ShareIntegrityFailure
+        expr: sum(increase(share_integrity_failures_total[5m])) > 0
+        labels:
+          severity: page
+          team: security
+        annotations:
+          summary: A share failed its integrity binding check
+          description: >-
+            {{ $value | humanize }} key release(s) in the last 5 minutes were refused because the wrapped key,
+            grant, recipient or suite did not match. This can mean tampering with stored share records.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/share-integrity-failure.md"
+      - alert: AuditWriteFailure
+        expr: sum(increase(audit_write_failures_total[5m])) > 0
+        labels:
+          severity: page
+          team: security
+        annotations:
+          summary: Audit events could not be written
+          description: >-
+            {{ $value | humanize }} audit write(s) failed in the last 5 minutes. Actions that need an audit
+            record fail closed, but denial records may be missing.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/audit-write-failure.md"
+      - alert: AuditSealFailure
+        expr: sum(increase(audit_seal_failures_total[1h])) > 0
+        labels:
+          severity: page
+          team: security
+        annotations:
+          summary: The audit seal chain did not verify or could not be extended
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/audit-write-failure.md"
+      - alert: AuthFailureSpike
+        expr: |
+          tj:auth_failures:rate5m > 0.2
+            and (
+              tj:auth_failures:rate5m > 5 * tj:auth_failures:rate1d
+              or (tj:auth_failures:rate5m unless tj:auth_failures:rate1d)
+            )
+        for: 5m
+        labels:
+          severity: page
+          team: security
+        annotations:
+          summary: Sign-in failures are more than 5x the daily baseline
+          description: >-
+            {{ $value | humanize }} failed sign-ins per second over the last 5 minutes. Likely credential
+            stuffing or a broken client release.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/auth-failure-spike.md"
+      - alert: AuthzDenialSpikeForOrg
+        expr: |
+          tj:authz_denials:rate5m_by_org > 0.1
+            and (
+              tj:authz_denials:rate5m_by_org > 5 * tj:authz_denials:rate1d_by_org
+              or (tj:authz_denials:rate5m_by_org unless tj:authz_denials:rate1d_by_org)
+            )
+        for: 5m
+        labels:
+          severity: ticket
+          team: security
+        annotations:
+          summary: Permission denials spiked for one organisation
+          description: >-
+            Organisation {{ $labels.org_id }} hit {{ $value | humanize }} denials per second over 5 minutes,
+            more than 5x its daily baseline. Possible enumeration by a member, or a broken role change.
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/authz-denial-spike.md"
+      - alert: PolicyDecisionErrors
+        expr: sum(increase(authz_denials_total{reason="PDP_ERROR"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: page
+          team: platform
+        annotations:
+          summary: The policy decision point is failing (requests answered 503)
+          description: >-
+            {{ $value | humanize }} authorisation checks raised an error in the last 5 minutes. They fail closed,
+            so partners see "service unavailable".
+          runbook_url: "{{ $externalLabels.runbook_base }}/alerts/pdp-errors.md"
